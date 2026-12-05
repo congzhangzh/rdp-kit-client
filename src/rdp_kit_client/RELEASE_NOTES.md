@@ -5,8 +5,10 @@ Before a tag, rename "Unreleased" to that version: a release without its section
 before anything is published. The window shows these notes under *About*.
 Releases before 2026-11-07 had `0.x` tags; their sections keep those versions, with the date.
 
-## Unreleased
+## 20261205.6
 
+- Windows: a connection with "Use QUIC" no longer ends about half an hour in. The client's clock ran
+  backward once every 30.7 minutes of the computer's uptime, and QUIC stopped the client when it saw time go back.
 - Under the hood: the bundled client is FreeRDP 20261205.4 (rdp-release-kit 20261205.5).
 
 ## 20261205.4
