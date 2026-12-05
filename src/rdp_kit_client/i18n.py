@@ -222,6 +222,8 @@ TEXTS = {
         "Clear log": "清空日志",
         "Running": "运行中",
         "Log": "日志",
+        "Open log folder": "打开日志文件夹",
+        "Session logs": "会话日志",
         "Same as the system": "跟随系统",
         "RDP Kit Client shows this language the next time it starts.":
             "RDP Kit Client 下次启动时会显示这种语言。",
@@ -619,6 +621,8 @@ TEXTS = {
         "Clear log": "ログを消去",
         "Running": "実行中",
         "Log": "ログ",
+        "Open log folder": "ログのフォルダーを開く",
+        "Session logs": "セッションのログ",
         "Same as the system": "システムと同じ",
         "RDP Kit Client shows this language the next time it starts.":
             "次回の起動から、RDP Kit Client はこの言語で表示されます。",
@@ -1011,6 +1015,8 @@ TEXTS = {
         "Clear log": "Vider le journal",
         "Running": "En cours",
         "Log": "Journal",
+        "Open log folder": "Ouvrir le dossier des journaux",
+        "Session logs": "Journaux des sessions",
         "Same as the system": "Comme le système",
         "RDP Kit Client shows this language the next time it starts.":
             "RDP Kit Client affichera cette langue à son prochain démarrage.",

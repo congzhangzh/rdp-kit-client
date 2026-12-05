@@ -20,6 +20,10 @@ def check_session(ui, record):
     log = log_text(ui)
     assert "connected" in log and "s3cret" not in log  # client output, password hidden
     assert ui.running_list.size() == 0  # the finished session was reaped
+    # the session's log file has the same lines, and no password either
+    files = list(ui.session_logs.folder.glob("*.log"))
+    text = "".join(f.read_text(encoding="utf-8") for f in files)
+    assert files and "connected" in text and "s3cret" not in text
 
 
 def test_connect_with_tk_events(make_ui, fake_client):

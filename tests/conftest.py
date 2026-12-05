@@ -155,6 +155,8 @@ def home(tmp_path, monkeypatch):
     monkeypatch.setenv("USERPROFILE", str(tmp_path))  # Path.home() on Windows
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "cfg"))
     monkeypatch.setenv("APPDATA", str(tmp_path / "cfg"))
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local"))  # the session logs (sessionlog.logs_dir)
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
     monkeypatch.delenv("RDP_KIT_CLIENT_TREES", raising=False)
     for old_name in ("FREERDP_TK_TREES", "FREERDP_TK_LANG", "RDP_KIT_CLIENT_STARTED_AS"):
         monkeypatch.delenv(old_name, raising=False)  # the old names are read too

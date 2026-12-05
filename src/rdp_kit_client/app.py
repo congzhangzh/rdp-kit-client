@@ -48,6 +48,7 @@ from rdp_kit_client import usb as usbdev
 from rdp_kit_client import server_memory as srvmem
 from rdp_kit_client.i18n import tr
 from rdp_kit_client.names import NAME, adopt_old_config, config_dir, env, take_notice
+from rdp_kit_client.sessionlog import SessionLogs, logs_dir, open_folder
 from rdp_kit_client.supervise import EXIT_MARK, GRACE
 
 PROJECT = "https://github.com/congzhangzh/rdp-kit-client"
@@ -1462,6 +1463,7 @@ class About(tk.Toplevel):
                   if self.commit else tr("not known"))
         self._row(tr("License"), "Apache-2.0")
         self._row(tr("Project"), (PROJECT, PROJECT))
+        self._row(tr("Session logs"), about.home_as_tilde(str(logs_dir())))
         self._section(tr("Client in use"))
         if not self.client:
             self._row(tr("Program"), tr("<no client found>"))
@@ -1606,6 +1608,7 @@ class About(tk.Toplevel):
                      f"{sys.platform} {platform.machine()}")
         if self.keyring_text:
             lines.append(self.keyring_text)
+        lines.append(f"session logs: {logs_dir()}")
         return about.home_as_tilde("\n".join(lines)) + "\n"
 
     def copy(self):
@@ -1920,6 +1923,7 @@ class App(ttk.Frame):
         core_fonts = self.core_fonts = use_glyphs(root)
         adopted = adopt_old_config()  # freerdp-tk's connections, on the first start under this name
         self.settings_file = config_dir() / "settings.json"
+        self.session_logs = SessionLogs(logs_dir())  # each session's log in a file too
         self.settings = self._load_settings()
         code, language_note = i18n.choose(self.settings.get("language", i18n.AUTO), core_fonts)
         i18n.use(code)
@@ -2086,7 +2090,11 @@ class App(ttk.Frame):
         self.transport_session = None
         panes.add(left, weight=0)
         right = ttk.Frame(panes)
-        ttk.Label(right, text=tr("Log")).pack(anchor="w")
+        log_bar = ttk.Frame(right)
+        log_bar.pack(fill="x")
+        ttk.Label(log_bar, text=tr("Log")).pack(side="left")
+        ttk.Button(log_bar, text=tr("Open log folder"),
+                   command=lambda: open_folder(self.session_logs.folder)).pack(side="right")
         self.log = tk.Text(right, height=10, wrap="none", font="TkFixedFont")
         scroll = ttk.Scrollbar(right, command=self.log.yview)
         self.log.configure(yscrollcommand=scroll.set)
@@ -3907,6 +3915,7 @@ class App(ttk.Frame):
 
     def _log(self, text: str, session: Session | None = None):
         prefix = f"[{session.label}] " if session else ""
+        self.session_logs.write(session, text)
         at_end = self.log.yview()[1] >= 0.999
         self.log.insert("end", prefix + text + "\n")
         if at_end:
