@@ -5,12 +5,16 @@ Before a tag, rename "Unreleased" to that version: a release without its section
 before anything is published. The window shows these notes under *About*.
 Releases before 2026-11-07 had `0.x` tags; their sections keep those versions, with the date.
 
-## Unreleased
+## 20261206.1
 
 - Each session's log is also kept in a file, so a problem can be read without the window: Windows
   `%LOCALAPPDATA%\rdp-kit-client\logs`, macOS `~/Library/Logs/rdp-kit-client`, Linux
   `~/.local/state/rdp-kit-client/logs`. The last 20 are kept, each at most 5 MiB; the password never
   reaches them. "Open log folder" beside the Log box opens it, and *About* says where it is.
+- A codec form you name with `/gfx` (say HEVC 4:4:4, or 10-bit) is now sent as named or the session is refused:
+  the client says which form the server can't send and ends, instead of running on a lower form without a word.
+- Windows: a second session in the same window, and an automatic reconnect, keep the redirected drives.
+- QUIC: the connection carries on through a stray network error after it is set up.
 - Under the hood: the bundled client is FreeRDP 20261205.10 (rdp-release-kit 20261206.1).
 
 ## 20261205.6
