@@ -11,7 +11,7 @@ Releases before 2026-11-07 had `0.x` tags; their sections keep those versions, w
   `%LOCALAPPDATA%\rdp-kit-client\logs`, macOS `~/Library/Logs/rdp-kit-client`, Linux
   `~/.local/state/rdp-kit-client/logs`. The last 20 are kept, each at most 5 MiB; the password never
   reaches them. "Open log folder" beside the Log box opens it, and *About* says where it is.
-- Under the hood: the bundled client is FreeRDP 20261205.9 (rdp-release-kit 20261205.8).
+- Under the hood: the bundled client is FreeRDP 20261205.10 (rdp-release-kit 20261206.1).
 
 ## 20261205.6
 
