@@ -49,6 +49,7 @@ def test_no_second_start(monkeypatch, uv, again, version):
 
 
 def test_without_tk_it_says_what_to_do(monkeypatch):
+    monkeypatch.setattr(sys, "argv", ["rdp-kit-client"])  # not pytest's own arguments
     monkeypatch.setattr(start, "has_tk", lambda: False)
     monkeypatch.delenv("UV", raising=False)
     with pytest.raises(SystemExit) as stop:
@@ -125,3 +126,37 @@ def test_windows_keeps_it_in_appdata(tmp_path, monkeypatch):
     monkeypatch.setattr(app, "IS_WIN", True)
     monkeypatch.setenv("APPDATA", str(tmp_path))
     assert app.client_prefs_file() == tmp_path / "freerdp" / "sdl-freerdp.json"
+
+
+@pytest.mark.parametrize("argv, code, text", [
+    (["--version"], 0, "rdp-kit-client 1.2.3"),
+    (["-V"], 0, "rdp-kit-client 1.2.3"),
+    (["--help"], 0, "usage: rdp-kit-client [--version | --help]"),
+    (["--doctor"], 2, "rdp-kit-client: unknown option --doctor"),
+])
+def test_an_option_is_answered_and_never_opens_the_window(monkeypatch, capsys, argv, code, text):
+    """2026-12-07: `rdp-kit-client --version` opened the window (on a Mac, from ssh)."""
+    monkeypatch.setattr("rdp_kit_client.__version__", "1.2.3")
+    monkeypatch.setattr(sys, "argv", ["rdp-kit-client", *argv])
+    monkeypatch.setattr(start, "has_tk", lambda: pytest.fail("the window path was taken"))
+    with pytest.raises(SystemExit) as stop:
+        start.main()
+    assert stop.value.code == code
+    out = capsys.readouterr()
+    assert text in (out.out if code == 0 else out.err)
+
+
+def test_without_a_console_the_answer_goes_to_a_message_box(monkeypatch):
+    """The Windows launcher of a window program has no console: sys.stdout is None there."""
+    shown = []
+    monkeypatch.setattr(sys, "stdout", None)
+    import tkinter
+    from tkinter import messagebox
+    monkeypatch.setattr(tkinter, "Tk", lambda: type("R", (), {"withdraw": lambda s: None, "destroy": lambda s: None})())
+    monkeypatch.setattr(messagebox, "showinfo", lambda title, text: shown.append((title, text)))
+    start.say(0, "rdp-kit-client 1.2.3")
+    assert shown == [("RDP Kit Client", "rdp-kit-client 1.2.3")]
+
+
+def test_no_option_opens_the_window():
+    assert start.command_line([]) is None

@@ -43,7 +43,50 @@ def no_tk_message() -> str:
             "sudo dnf install python3-tkinter (Fedora), brew install python-tk (Homebrew).")
 
 
+USAGE = ("usage: rdp-kit-client [--version | --help]\n"
+         "Without options it opens its window: connections are made there.")
+
+
+def command_line(argv: list[str]) -> tuple[int, str] | None:
+    """What a command-line option asks, as (exit code, text), or None for no option: the window.
+    An option is answered here and never opens the window (2026-12-07: `rdp-kit-client --version`
+    opened the window on a Mac, from an ssh session)."""
+    if not argv:
+        return None
+    from rdp_kit_client import __version__
+    if argv[0] in ("--version", "-V"):
+        return 0, f"rdp-kit-client {__version__}"
+    if argv[0] in ("--help", "-h"):
+        return 0, f"rdp-kit-client {__version__}\n{USAGE}"
+    return 2, f"rdp-kit-client: unknown option {argv[0]}\n{USAGE}"
+
+
+def say(code: int, text: str) -> None:
+    """The answer on the terminal; with none (the Windows launcher of a window program has no
+    console), in a small message box, so it is still seen."""
+    stream = sys.stdout if code == 0 else sys.stderr
+    if stream is not None:
+        print(text, file=stream)
+        return
+    try:
+        import tkinter
+        from tkinter import messagebox
+    except ImportError:  # no Tk and no console: nothing can show it; the exit code still says it
+        return
+    try:
+        root = tkinter.Tk()
+        root.withdraw()
+        (messagebox.showinfo if code == 0 else messagebox.showerror)("RDP Kit Client", text)
+        root.destroy()
+    except tkinter.TclError:  # no display either
+        return
+
+
 def main():
+    answer = command_line(sys.argv[1:])
+    if answer is not None:
+        say(*answer)
+        sys.exit(answer[0])
     if not has_tk():
         from rdp_kit_client import __version__
         command = again_with_uv(__version__)
