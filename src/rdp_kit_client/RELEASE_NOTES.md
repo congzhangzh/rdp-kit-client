@@ -5,6 +5,12 @@ Before a tag, rename "Unreleased" to that version: a release without its section
 before anything is published. The window shows these notes under *About*.
 Releases before 2026-11-07 had `0.x` tags; their sections keep those versions, with the date.
 
+## 20261207.3
+
+- `rdp-kit-client --version` prints the version and `--help` a usage line, without opening the window; any other
+  option is refused with a short message. Before, every option was ignored and the window opened.
+- Under the hood: the bundled client is FreeRDP 20261207.1 (rdp-release-kit 20261207.1), as in 20261207.2.
+
 ## 20261207.2
 
 - Under the hood: the bundled client is FreeRDP 20261207.1 (rdp-release-kit 20261207.1).
