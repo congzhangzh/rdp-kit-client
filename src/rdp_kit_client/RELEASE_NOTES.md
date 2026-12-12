@@ -5,7 +5,7 @@ Before a tag, rename "Unreleased" to that version: a release without its section
 before anything is published. The window shows these notes under *About*.
 Releases before 2026-11-07 had `0.x` tags; their sections keep those versions, with the date.
 
-## Unreleased
+## 20261212.1
 
 - **Fixed: a codec row no longer jumps when you tick or untick it** (Display tab, Graphics codec).
   Each row stays where it is, ticked or not; only its arrows move it, and the list is saved with
