@@ -5,6 +5,18 @@ Before a tag, rename "Unreleased" to that version: a release without its section
 before anything is published. The window shows these notes under *About*.
 Releases before 2026-11-07 had `0.x` tags; their sections keep those versions, with the date.
 
+## Unreleased
+
+- **Fixed: a codec row no longer jumps when you tick or untick it** (Display tab, Graphics codec).
+  Each row stays where it is, ticked or not; only its arrows move it, and the list is saved with
+  every row in its place. A row ticked again comes back with its own setting (H.265 4:2:0 by
+  default, not 4:4:4 as before).
+- **Fixed: only the ticked codecs are sent**, in their order: the client is no longer given
+  `AV1:off` or `AV2:off` for an unticked row (a `/gfx` list offers exactly the codecs it names).
+  Connections saved by earlier versions open as the same list.
+- With no codec ticked, the Display tab now says so and Connect waits until you tick one or
+  choose *Default order*.
+
 ## 20261207.3
 
 - `rdp-kit-client --version` prints the version and `--help` a usage line, without opening the window; any other

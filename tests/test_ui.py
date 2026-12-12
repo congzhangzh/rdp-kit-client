@@ -369,11 +369,127 @@ def test_the_codec_rows_are_found_by_name(make_ui):
     named(ui.root, "codec-av1-up").invoke()
     pump(ui, lambda: ui.vars["gfx"].get() == "AV1:i444,HEVC:i420,AV2:i444,AVC444,AVC420,RFX,"
                                               "progressive")
-    named(ui.root, "codec-av2-on").invoke()  # untick AV2: named off, or FreeRDP keeps it on
-    pump(ui, lambda: ui.vars["gfx"].get().endswith(",AV2:off"))
+    named(ui.root, "codec-av2-on").invoke()  # untick AV2: left out, never named :off
+    pump(ui, lambda: ui.vars["gfx"].get() == "AV1:i444,HEVC:i420,AVC444,AVC420,RFX,progressive")
     assert "/gfx:" + ui.vars["gfx"].get() in app.build_args({**ui._values(), "host": "h"}, "")
     assert named(ui.root, "codec-av1-up").instate(["disabled"])  # first: no arrow up
     assert named(ui.root, "codec-av1-bits").instate(["disabled"])  # AV1 10-bit comes later
+
+
+def codec_places(ui) -> list[str]:
+    """The codec rows as the window shows them, top to bottom, with what each row says."""
+    rows = {}
+    for child in ui.codec_rows.winfo_children():
+        name = child.winfo_name()
+        if name.startswith("codec-") and name.endswith("-on"):
+            rows[int(child.grid_info()["row"])] = name[len("codec-"):-len("-on")]
+    return [rows[i] for i in sorted(rows)]
+
+
+def test_a_tick_moves_no_row_and_a_save_keeps_the_places(make_ui):
+    """His fault 1 (2026-12-12: "the encoding chosen should not move up"): an untick leaves the
+    row where it is, a tick too, and HEVC ticked again is 4:2:0 as before; saved and opened
+    again, the rows are where they were, the unticked ones too."""
+    ui = make_ui()
+    order = ["hevc", "av1", "av2", "h264", "rfx", "progressive"]
+    assert codec_places(ui) == order
+
+    def tick(cid):
+        next(c for c in ui.codec_rows.winfo_children()
+             if c.winfo_name() == f"codec-{cid}-on").invoke()
+        ui.root.update()
+
+    tick("av1")
+    assert ui.change_note.cget("text") == "1 unsaved change"  # one list, one change
+    assert codec_places(ui) == order
+    for cid in ("hevc", "h264"):
+        tick(cid)
+        assert codec_places(ui) == order
+    assert ui.vars["gfx"].get() == "AV2:i444,RFX,progressive"
+    tick("hevc")
+    assert codec_places(ui) == order
+    assert ui.vars["gfx"].get() == "HEVC:i420,AV2:i444,RFX,progressive"
+    ui.name.set("places")
+    ui.vars["host"].set("rdp.example.com")
+    assert ui._save()
+    ui._new()
+    assert codec_places(ui) == order  # Default order
+    ui._fill("places", ui.saved["places"], "")
+    ui.root.update()
+    assert codec_places(ui) == order
+    assert ui.vars["gfx"].get() == "HEVC:i420,AV2:i444,RFX,progressive"
+    assert not ui._changed()
+
+
+def test_an_earlier_versions_list_opens_unchanged_and_sends_no_off(make_ui):
+    """What 20261207.3 saved (AV1 and AV2 named :off, no gfx_order) opens as its rows, counts as
+    no change, and is sent without :off; the next tick keeps every row in place."""
+    from rdp_kit_client import app
+    ui = make_ui()
+    old = {**app.FIELDS, "host": "rdp.example.com",
+           "gfx": "AV1:i444,HEVC:i420,AVC420,AV2:off"}
+    del old["gfx_order"]
+    ui.saved["old"] = old
+    ui._fill("old", old, "")
+    ui.root.update()
+    assert not ui._changed()
+    assert ui.vars["gfx"].get() == "AV1:i444,HEVC:i420,AVC420"
+    places = codec_places(ui)
+    assert places == ["av1", "hevc", "h264", "av2", "rfx", "progressive"]
+    assert "/gfx:AV1:i444,HEVC:i420,AVC420" in app.build_args({"host": "h", **old}, "")
+    next(c for c in ui.codec_rows.winfo_children()
+         if c.winfo_name() == "codec-av2-on").invoke()
+    ui.root.update()
+    assert codec_places(ui) == places
+    assert ui.vars["gfx"].get() == "AV1:i444,HEVC:i420,AVC420,AV2:i444"
+
+
+def test_no_codec_ticked_is_said_and_connect_waits(make_ui, monkeypatch):
+    """The PO's must (2026-12-12): with no row ticked the Display tab says so in plain words and
+    Connect is off until a row is ticked; a saved one started from the list is refused, said."""
+    from rdp_kit_client import app
+    errors = []
+    monkeypatch.setattr(app.messagebox, "showerror", lambda title, text: errors.append(text))
+    ui = make_ui()
+    order = codec_places(ui)
+    for cid in order:
+        next(c for c in ui.codec_rows.winfo_children()
+             if c.winfo_name() == f"codec-{cid}-on").invoke()
+        ui.root.update()
+    assert codec_places(ui) == order
+    assert ui.vars["gfx"].get() == app.codec_list.NONE_SETTING
+    assert ui.codec_note.cget("text") == \
+        "No codec is ticked: tick at least one, or choose Default order."
+    assert ui.connect_button.instate(["disabled"])
+    assert ui._launch("demo", {**ui._form(), "host": "h"}, "") is False
+    assert errors and "no codec is ticked" in errors[0]
+    next(c for c in ui.codec_rows.winfo_children()
+         if c.winfo_name() == "codec-rfx-on").invoke()
+    ui.root.update()
+    assert ui.vars["gfx"].get() == "RFX" and ui.codec_note.cget("text") == ""
+    assert not ui.connect_button.instate(["disabled"])
+    # saved with nothing ticked, it opens so, the rows in their places
+    ui._codecs_set(order.index("rfx"), on=False)
+    ui.name.set("none")
+    ui.vars["host"].set("h")
+    assert ui._save()
+    ui._new()
+    ui._fill("none", ui.saved["none"], "")
+    ui.root.update()
+    assert codec_places(ui) == order and ui.connect_button.instate(["disabled"])
+    assert not ui._changed()
+
+
+def test_a_bare_av1_saved_by_the_old_dropdown_goes_as_it_is(make_ui):
+    """FreeRDP reads a bare AV1 as the best chroma the client decodes: the form sends it so, as
+    Connect N does, until a row is changed."""
+    from rdp_kit_client import app
+    ui = make_ui()
+    old = {"host": "rdp.example.com", "gfx": "HEVC:i420,AV1"}
+    ui._fill("old", old, "")
+    ui.root.update()
+    assert ui.vars["gfx"].get() == "HEVC:i420,AV1" and not ui._changed()
+    assert "/gfx:HEVC:i420,AV1" in app.build_args(ui._form(), "")
 
 
 @pytest.mark.parametrize("saved", [{}, {"gfx_strict": False}, {"gfx_strict": True}])

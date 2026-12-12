@@ -16,7 +16,18 @@ always there, never in the list.
 
 The setting stays the /gfx value it always was ("(default)", "off", or what
 follows /gfx:), so what earlier versions saved opens as rows: parse() reads
-it the way FreeRDP's command line does.
+it the way FreeRDP's command line does. A /gfx list offers exactly the codecs
+it names, in its order, AV1 and AV2 included (FreeRDP release-20261120.2,
+c22c1c2c4; every client this window connects with is newer: the
++gfx-codec-strict check), so nothing is named ":off". The rows themselves, the
+unticked ones too, are kept beside it in their own setting (gfx_order, order_value()): the
+/gfx value holds only what is sent, so it has no place for an unticked row, and
+read alone it put those at the end, ticked ones bunched on top (the owner,
+2026-12-12: "the encoding chosen should not move up"). Ticking a row never moves
+it; only its arrows do. settle() takes the rows from gfx_order while the two
+agree, else from the /gfx value (an older version saved or changed it). No
+row ticked is NONE_SETTING, never sent: FreeRDP has no "no codec" list (an
+empty /gfx: is an error, -gfx drops the whole graphics pipeline).
 """
 
 from __future__ import annotations
@@ -37,6 +48,9 @@ NAMES = {"av2": "AV2", "av1": "AV1", "hevc": "HEVC", "h264": "H.264",
 BITS = ("auto", "10", "8")
 DEFAULT_SETTING = "(default)"  # the client's own choice: nothing passed
 OFF_SETTING = "off"            # no graphics pipeline: -gfx
+# a list with no row ticked: FreeRDP has no "no codec" list, so it is never sent; the Display
+# tab says so and Connect waits for a tick (the PO's must, 2026-12-12: "never silent")
+NONE_SETTING = "none"
 
 
 @dataclass(frozen=True)
@@ -55,36 +69,82 @@ def default_rows() -> list[Row]:
 
 
 def normalize(rows) -> list[Row]:
-    """Every codec once, in the order given, then the missing ones (off)."""
+    """Every codec once, in the order given, then the missing ones, off, in the client's own
+    order and each with its own default mode (HEVC 4:2:0), which a tick gives back."""
     out, seen = [], set()
     for r in rows:
         if r.id in VIDEO and r.id not in seen:
             seen.add(r.id)
             out.append(replace(r, bits=r.bits if r.id == "hevc" and r.bits in BITS else "auto"))
-    out += [Row(i, on=False) for i in VIDEO if i not in seen]
+    out += [replace(r, on=False) for r in default_rows() if r.id not in seen]
     return out
 
 
 def gfx_value(rows) -> str:
-    """What follows /gfx: for a list: the ticked codecs in its order. AV1 and AV2 unticked are
-    named :off, since FreeRDP leaves them on when a /gfx:... does not name them; HEVC, H.264,
-    RemoteFX and its progressive form unticked are left out (FreeRDP turns off the ones not
-    named). HEVC's bit depth needs a client of release-20261201.1 or later."""
+    """What follows /gfx: for a list: the ticked codecs in its order, and nothing else: no
+    ":off" for an unticked one (the owner, 2026-12-12): a /gfx list offers exactly the codecs
+    it names. HEVC's bit depth needs a client of release-20261201.1 or later."""
     parts = []
     for r in rows:
+        if not r.on:
+            continue
         chroma = "i444" if r.i444 else "i420"
         if r.id in ("av1", "av2"):
-            parts.append(f"{r.id.upper()}:{chroma}" if r.on else None)
-        elif not r.on:
-            continue
+            parts.append(f"{r.id.upper()}:{chroma}")
         elif r.id == "hevc":
             parts.append(f"HEVC:{chroma}" + ("" if r.bits == "auto" else f":{r.bits}"))
         elif r.id == "h264":
             parts += ["AVC444", "AVC420"] if r.i444 else ["AVC420"]
         else:
             parts.append("progressive" if r.id == "progressive" else "RFX")
-    off = [f"{r.id.upper()}:off" for r in rows if r.id in ("av1", "av2") and not r.on]
-    return ",".join([p for p in parts if p] + off)
+    return ",".join(parts)
+
+
+def keep_value(rows) -> str:
+    """The /gfx setting for rows: gfx_value(), or NONE_SETTING when no row is ticked."""
+    return gfx_value(rows) or NONE_SETTING
+
+
+def order_value(rows) -> str:
+    """The gfx_order setting: every row, the unticked ones too, in the list's order, each
+    <id>:<on|off>:<i444|i420>:<bits>, so a row keeps its place and its mode while unticked."""
+    return ",".join(f"{r.id}:{'on' if r.on else 'off'}:{'i444' if r.i444 else 'i420'}:{r.bits}"
+                    for r in rows)
+
+
+def order_rows(value: str) -> list[Row] | None:
+    """The rows of a gfx_order setting; None when it is empty or not one."""
+    rows = []
+    for token in filter(None, (t.strip() for t in value.split(","))):
+        parts = token.split(":")
+        if (len(parts) != 4 or parts[0] not in VIDEO or parts[1] not in ("on", "off")
+                or parts[2] not in ("i444", "i420") or parts[3] not in BITS):
+            return None
+        rows.append(Row(parts[0], parts[1] == "on", parts[2] == "i444", parts[3]))
+    return normalize(rows) if rows else None
+
+
+def settle(value: str, order: str = "") -> tuple[list[Row], str, str]:
+    """The rows to show for a saved /gfx value and gfx_order, what they are (rows_of()'s kinds),
+    and what follows /gfx: when it is a list. gfx_order counts while it still gives this /gfx
+    value; otherwise the value was saved or changed by an earlier version (which knew no
+    gfx_order), and parse() reads it as FreeRDP does: the same codecs are offered, named
+    without the :off of 20261202.x to 20261207.3."""
+    rows = order_rows(order) if order else None
+    if value == NONE_SETTING:
+        if rows is None or any(r.on for r in rows):
+            rows = [replace(r, on=False) for r in default_rows()]
+        return rows, "none", value
+    if rows is not None and value not in (DEFAULT_SETTING, OFF_SETTING, "") \
+            and gfx_value(rows) == value:
+        return rows, "list", value
+    rows, kind = rows_of(value)
+    if kind != "list":
+        return rows, kind, value
+    # a value without :off already means what FreeRDP reads (a bare AV1 too: the best chroma
+    # the client decodes), so it goes as it is; one with :off goes as its rows
+    named_off = any((_mode(t.strip()) or (None,))[0] is False for t in value.split(","))
+    return rows, kind, gfx_value(rows) if named_off else value
 
 
 def _mode(token: str) -> tuple[bool | None, bool, str] | None:
@@ -106,35 +166,37 @@ def _mode(token: str) -> tuple[bool | None, bool, str] | None:
 
 
 def parse(value: str) -> list[Row] | None:
-    """The rows a saved /gfx value stands for, as FreeRDP reads it: the codecs named in their
-    order; AV2 and AV1 on unless turned off (after the named ones); H.264, RemoteFX and HEVC off
-    unless named. None for "(default)" and "off", and for a value this list can't show."""
+    """The rows a saved /gfx value stands for, as FreeRDP reads it (client/common/cmdline.c,
+    parse_gfx_options, since release-20261120.2): the codecs named on, in their order, and every
+    other one off, AV1 and AV2 too; a value that names only codecs :off (20261207.3 saved
+    "AV2:off,AV1:off" for a list with nothing else ticked) keeps the older meaning, the client's
+    own order without those. None for "(default)" and "off", and for a value this list can't
+    show."""
     if value in (DEFAULT_SETTING, OFF_SETTING, ""):
         return None
     rows: dict[str, Row] = {}
+    off: set[str] = set()
     for token in (t.strip() for t in value.split(",")):
         name = token.split(":")[0].lower()
         mode = _mode(token)
         if mode is None:
             return None
         on, i444, bits = mode
-        if name in ("av1", "av2"):
-            rows.setdefault(name, Row(name, on is not False, i444))
-        elif name == "hevc":
-            if on is False:
-                continue
-            rows.setdefault("hevc", Row("hevc", True, i444, bits if bits in BITS else "auto"))
+        cid = {"avc444": "h264", "avc444v2": "h264", "avc420": "h264"}.get(name, name)
+        if cid not in VIDEO:
+            return None
+        if on is False:
+            off.add(cid)
         elif name in ("avc444", "avc444v2"):
             rows["h264"] = Row("h264", True, True)
         elif name == "avc420":
             rows.setdefault("h264", Row("h264", True, False))
-        elif name in ("progressive", "rfx"):
-            rows.setdefault(name, Row(name))
+        elif name in ("av1", "av2", "hevc"):
+            rows.setdefault(cid, Row(cid, True, i444, bits if cid == "hevc" else "auto"))
         else:
-            return None
-    for cid in ("av2", "av1"):  # FreeRDP leaves them on when a /gfx:... does not name them
-        if cid not in rows:
-            rows[cid] = Row(cid)
+            rows.setdefault(cid, Row(cid))
+    if not rows:  # nothing named on: the client's own order, less what is named off
+        return [replace(r, on=r.id not in off) for r in default_rows()]
     return normalize(rows.values())
 
 

@@ -165,6 +165,7 @@ FIELDS = {  # name -> default; everything a saved connection stores
     "client": AUTO, "host": "", "port": "", "user": "", "domain": "", "gateway": "",
     "cert": "tofu", "fullscreen": False, "size": "1600x900", "dynamic": True,
     "multimon": False, "multimon_mode": SEPARATE, "monitors": "", "gfx": "(default)",
+    "gfx_order": "",  # every codec row, unticked ones too, in place (codec_list.order_value)
     "decoding": HARDWARE_FIRST, "gpu": ANY_GPU, "hidpi": FOLLOW_OS, "hidpi_scale": "150",
     "hidpi_monitors": "", "stats": False, "clipboard": True, "sound": True,
     "microphone": False, "camera": False, "home_drive": False, "drive": "", "log_level": "(default)",
@@ -1130,10 +1131,11 @@ def build_args(v: dict, password: str, values: dict | None = None,
         args.append(f"/monitors:{','.join(monitors)}")
     if screens:
         args.append(f"{SERVER_SCREENS}:{screens}")
-    if v["gfx"] == "off":
+    gfx = codec_list.settle(v["gfx"], v.get("gfx_order", ""))[2]
+    if gfx == "off":
         args.append("-gfx")
-    elif v["gfx"] != "(default)":
-        args.append(f"/gfx:{v['gfx']}")
+    elif gfx not in ("(default)", codec_list.NONE_SETTING):  # none: Connect refuses it
+        args.append(f"/gfx:{gfx}")
         # a list is kept, never swapped for another codec (the owner, 2026-12-02: "once
         # specified, no fallback"): a FreeRDP newer than 20261202.1 keeps it by itself, the
         # 20261201.1 to 20261202.1 clients with the switch (_launch refuses an older one).
@@ -2484,7 +2486,7 @@ class App(ttk.Frame):
         are named codec-<id>-on, -colour, -bits, -up, -down (codec_list.VIDEO's ids), for
         outside drivers such as the kit's client demo."""
         box = ttk.Frame(f)
-        self._row(f, row, tr("Graphics codec"), box, "gfx")
+        self._row(f, row, tr("Graphics codec"), box, "gfx", "gfx_order")
         self.marks[-1][0].grid_configure(sticky="nw", pady=(4, 2))  # beside the first row
         self.codec_rows = ttk.Frame(box)
         self.codec_rows.pack(fill="x")
@@ -2494,7 +2496,7 @@ class App(ttk.Frame):
         tools = ttk.Frame(box)
         tools.pack(fill="x", pady=(2, 0))
         ttk.Button(tools, text=tr("Default order"),
-                   command=lambda: self.vars["gfx"].set(codec_list.DEFAULT_SETTING)).pack(
+                   command=self._codecs_default).pack(
             side="left")
         self.codec_note = ttk.Label(box, text="", foreground="gray", wraplength=460,
                                     justify="left")  # under the button: a whole line to wrap in
@@ -2518,8 +2520,9 @@ class App(ttk.Frame):
         self._codecs_show()
 
     def _codecs_show(self):
-        """The rows for vars["gfx"], and the note that says what it is when it is no list."""
-        rows, kind = codec_list.rows_of(self.vars["gfx"].get())
+        """The rows for vars["gfx"] and vars["gfx_order"], and the note that says what it is
+        when it is no list."""
+        rows, kind, _ = codec_list.settle(self.vars["gfx"].get(), self.vars["gfx_order"].get())
         notes = {
             "auto": tr("Automatic: the client's default order. Change any row to make the list "
                        "your own."),
@@ -2527,8 +2530,13 @@ class App(ttk.Frame):
                       "Change any row to use the list."),
             "other": tr("Saved as /gfx:{value}, which this list can't show. Change any row to "
                         "replace it.", value=self.vars["gfx"].get()),
+            # the PO's must (2026-12-12): never silent; Connect waits for a tick
+            "none": tr("No codec is ticked: tick at least one, or choose Default order."),
         }
-        self.codec_note.configure(text=notes.get(kind, ""))
+        self.codec_note.configure(text=notes.get(kind, ""),
+                                  foreground="red" if kind == "none" else "gray")
+        if hasattr(self, "connect_button"):
+            self._update_connect_label()
         for child in self.codec_rows.winfo_children():
             child.destroy()
         told = self.memory.abilities(self._memory_name(), self._form())
@@ -2596,19 +2604,29 @@ class App(ttk.Frame):
                 "couldn't": tr("this server couldn't, last time")}.get(said, "")
 
     def _codecs_list(self) -> list[codec_list.Row]:
-        return codec_list.rows_of(self.vars["gfx"].get())[0]
+        return codec_list.settle(self.vars["gfx"].get(), self.vars["gfx_order"].get())[0]
+
+    def _codecs_keep(self, rows: list[codec_list.Row]):
+        """The rows as they now stand: all of them in gfx_order, first, then what is sent in gfx,
+        whose trace shows them (in their places: a tick or an untick moves no row)."""
+        self.vars["gfx_order"].set(codec_list.order_value(rows))
+        self.vars["gfx"].set(codec_list.keep_value(rows))
+
+    def _codecs_default(self):
+        self.vars["gfx_order"].set("")
+        self.vars["gfx"].set(codec_list.DEFAULT_SETTING)
 
     def _codecs_set(self, i: int, **change):
         rows = self._codecs_list()
         rows[i] = replace(rows[i], **change)
-        self.vars["gfx"].set(codec_list.gfx_value(rows))
+        self._codecs_keep(rows)
 
     def _codecs_move(self, i: int, step: int):
         rows = self._codecs_list()
         j = i + step
         if 0 <= j < len(rows):
             rows[i], rows[j] = rows[j], rows[i]
-            self.vars["gfx"].set(codec_list.gfx_value(rows))
+            self._codecs_keep(rows)
 
     def _hidpi_state(self):
         """The scale is only Scale's; the note says which monitors have a setting of
@@ -3622,6 +3640,11 @@ class App(ttk.Frame):
             self._log(f"{name}: {client} has no {SDL_HIDPI} (FreeRDP 20261123.4 and newer); "
                       "connecting without the HiDPI settings")
             v = {**v, "hidpi": FOLLOW_OS, "hidpi_monitors": ""}
+        if v["gfx"] == codec_list.NONE_SETTING:  # FreeRDP has no "no codec" list
+            messagebox.showerror(NAME, tr("{name}: no codec is ticked, so it did not connect: "
+                                         "tick at least one, or choose Default order.",
+                                         name=name))
+            return False
         if (v["gfx"] not in (codec_list.DEFAULT_SETTING, codec_list.OFF_SETTING)
                 and not self._knows(client, codec_list.STRICT_HELP)):
             # an older client can't keep a list (no +gfx-codec-strict, nor HEVC's bit depth):
@@ -3977,6 +4000,9 @@ class App(ttk.Frame):
 
     def _update_connect_label(self):
         count = len(self._selected_names())
+        # a list with no codec ticked can't connect (the form's: several saved go as saved)
+        none = count <= 1 and self.vars["gfx"].get() == codec_list.NONE_SETTING
+        self.connect_button.state(["disabled" if none else "!disabled"])
         self.connect_button.configure(text=tr("Connect {count}", count=count) if count > 1
                                       else tr("Connect"))
 
@@ -3985,7 +4011,10 @@ class App(ttk.Frame):
         return {"name": self.name.get(), "password": self.password.get(), **self._form()}
 
     def _changed(self) -> set[str]:
-        return {k for k, v in self._values().items() if v != self.original[k]}
+        changed = {k for k, v in self._values().items() if v != self.original[k]}
+        if "gfx" in changed:  # one codec list, one change: gfx_order only keeps its rows' places
+            changed.discard("gfx_order")
+        return changed
 
     def _refresh_changes(self):
         """Light up what differs from the saved connection: the label of each field, the
@@ -4027,6 +4056,14 @@ class App(ttk.Frame):
         self.name.set(name)
         for key, default in FIELDS.items():
             self.vars[key].set(data.get(key, default))
+        # the codec rows as settle() reads them, kept as such: what an earlier version saved
+        # opens as its list with each row in place, and the form sends what Connect N sends
+        # for it (the same codecs, without :off)
+        rows, kind, sent = codec_list.settle(self.vars["gfx"].get(),
+                                             self.vars["gfx_order"].get())
+        self.vars["gfx_order"].set(codec_list.order_value(rows)
+                                   if kind in ("list", "none") else "")
+        self.vars["gfx"].set(sent)
         # the old single "drive" folder moves into the list, ticked (saved so on the next Save)
         if self.vars["drive"].get().strip():
             self.vars["folders"].set(shared_folders.format(shared_folders.with_legacy(

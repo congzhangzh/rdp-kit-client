@@ -500,6 +500,10 @@ TEXTS = {
             "Planar、ClearCodec 和未压缩：始终可用，用于其他格式不处理的内容",
         "Default order":
             "默认顺序",
+        "No codec is ticked: tick at least one, or choose Default order.":
+            "没有勾选任何编解码器：请至少勾选一个，或选择“默认顺序”。",
+        "{name}: no codec is ticked, so it did not connect: tick at least one, or choose Default order.":
+            "{name}：没有勾选任何编解码器，所以没有连接：请至少勾选一个，或选择“默认顺序”。",
                 "Change any row and the client insists on your list; Default order lets the server choose.":
             "改动任意一行，客户端就会坚持用你的列表；“默认顺序”则让服务器来选。",
         "{name}: {client} is too old to keep the codec list you chose (FreeRDP 20261201.1 and newer can), so it did not connect: a list you choose is never swapped for another codec. Update the client, or choose Default order to let the server choose.":
@@ -894,6 +898,10 @@ TEXTS = {
             "Planar、ClearCodec、非圧縮：常に有効で、ほかのコーデックが扱わない部分に使われます",
         "Default order":
             "既定の順序",
+        "No codec is ticked: tick at least one, or choose Default order.":
+            "コーデックが一つもチェックされていません。少なくとも一つチェックするか、「既定の順序」を選んでください。",
+        "{name}: no codec is ticked, so it did not connect: tick at least one, or choose Default order.":
+            "{name}：コーデックが一つもチェックされていないため、接続しませんでした。少なくとも一つチェックするか、「既定の順序」を選んでください。",
         "Change any row and the client insists on your list; Default order lets the server choose.":
             "どれかの行を変えると、クライアントはあなたのリストどおりにします。「既定の順序」ならサーバーが選びます。",
         "{name}: {client} is too old to keep the codec list you chose (FreeRDP 20261201.1 and newer can), so it did not connect: a list you choose is never swapped for another codec. Update the client, or choose Default order to let the server choose.":
@@ -1289,6 +1297,10 @@ TEXTS = {
             "Planar, ClearCodec et non compressé : toujours présents, pour ce que les autres laissent",
         "Default order":
             "Ordre par défaut",
+        "No codec is ticked: tick at least one, or choose Default order.":
+            "Aucun codec n'est coché : cochez-en au moins un, ou choisissez Ordre par défaut.",
+        "{name}: no codec is ticked, so it did not connect: tick at least one, or choose Default order.":
+            "{name} : aucun codec n'est coché, donc la connexion n'a pas été établie : cochez-en au moins un, ou choisissez Ordre par défaut.",
         "Change any row and the client insists on your list; Default order lets the server choose.":
             "Changez une ligne et le client s'en tient à votre liste ; l'ordre par défaut laisse le serveur choisir.",
         "{name}: {client} is too old to keep the codec list you chose (FreeRDP 20261201.1 and newer can), so it did not connect: a list you choose is never swapped for another codec. Update the client, or choose Default order to let the server choose.":
