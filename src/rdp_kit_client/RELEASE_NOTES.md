@@ -5,6 +5,10 @@ Before a tag, rename "Unreleased" to that version: a release without its section
 before anything is published. The window shows these notes under *About*.
 Releases before 2026-11-07 had `0.x` tags; their sections keep those versions, with the date.
 
+## Unreleased
+
+- Under the hood: the bundled client is FreeRDP 20261212.3 (rdp-release-kit 20261212.2).
+
 ## 20261212.2
 
 - Under the hood: the bundled client is FreeRDP 20261212.1 (rdp-release-kit 20261212.1).
