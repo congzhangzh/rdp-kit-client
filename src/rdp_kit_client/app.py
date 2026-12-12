@@ -3542,6 +3542,13 @@ class App(ttk.Frame):
         so then True means the client is on its way, not that it started.
         """
         v = {**FIELDS, **v}
+        # before any client is looked for: it is the user's own setting, whatever client is
+        # installed (FreeRDP has no "no codec" list)
+        if v["gfx"] == codec_list.NONE_SETTING:
+            messagebox.showerror(NAME, tr("{name}: no codec is ticked, so it did not connect: "
+                                         "tick at least one, or choose Default order.",
+                                         name=name))
+            return False
         if asked is None:
             asked = gather(*self._gather_args(v))
         self._take(asked)
@@ -3640,11 +3647,6 @@ class App(ttk.Frame):
             self._log(f"{name}: {client} has no {SDL_HIDPI} (FreeRDP 20261123.4 and newer); "
                       "connecting without the HiDPI settings")
             v = {**v, "hidpi": FOLLOW_OS, "hidpi_monitors": ""}
-        if v["gfx"] == codec_list.NONE_SETTING:  # FreeRDP has no "no codec" list
-            messagebox.showerror(NAME, tr("{name}: no codec is ticked, so it did not connect: "
-                                         "tick at least one, or choose Default order.",
-                                         name=name))
-            return False
         if (v["gfx"] not in (codec_list.DEFAULT_SETTING, codec_list.OFF_SETTING)
                 and not self._knows(client, codec_list.STRICT_HELP)):
             # an older client can't keep a list (no +gfx-codec-strict, nor HEVC's bit depth):
