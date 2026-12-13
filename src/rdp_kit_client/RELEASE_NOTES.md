@@ -17,6 +17,7 @@ Releases before 2026-11-07 had `0.x` tags; their sections keep those versions, w
 - One number: RDP Kit Client now has the number of the kit release whose client it carries
   (a change of the app alone comes with the next kit release). `rdp-kit-client --version` and the
   report that About copies start with "kit <release>", and About shows it with a link.
+- Under the hood: the bundled client is FreeRDP 20261213.3 (rdp-release-kit 20261213.2).
 
 ## 20261213.1
 
