@@ -211,9 +211,9 @@ def test_about_with_no_client(make_ui, home, monkeypatch):
 
 
 @pytest.mark.parametrize("beside, version, kit", [
-    ("20261213.2\n", "20261213.2.post1", "20261213.2"),   # a wheel: its client's own release
+    ("20261213.2\n", "20261213.2", "20261213.2"),     # a wheel: its client's own release
     ("20261213.3\n", "20261213.2", "20261213.3"),         # the client wins: it is what runs
-    (None, "20261213.2.post3", "20261213.2"),             # the kit's pack: the version says it
+    (None, "20261213.2", "20261213.2"),                    # the kit's pack: the version says it
     ("not a release\n", "20261213.2", "20261213.2"),
     (None, "0.0.0", None),                                # a source checkout
     (None, "20261213.3.dev2+g1234567", None),             # a build between releases

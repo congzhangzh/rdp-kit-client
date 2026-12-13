@@ -4,7 +4,7 @@ reaches rdp-kit-client without a person.
     python scripts/client_bump.py same-client OLD_LOCK    # exit 0: client.lock pins the same client
     python scripts/client_bump.py notes RELEASE FREERDP   # the Unreleased "Under the hood" line
     python scripts/client_bump.py client-only             # exit 0: only bumps since the last tag
-    python scripts/client_bump.py next-tag                # prints the kit's yyyymmdd.N[.postN]
+    python scripts/client_bump.py next-tag                # prints the kit's yyyymmdd.N
     python scripts/client_bump.py date-notes TAG          # "## Unreleased" becomes "## TAG"
     python scripts/client_bump.py unpack DIR              # the locked linux-x86_64 client into DIR
 
@@ -15,9 +15,10 @@ the tag waits for his go. Standard library only.
 
 One number (Boss Cong, 2026-12-13): rdp-kit-client carries the number of the kit release
 whose client it bundles (client.lock's "# release" line), so "kit 20261213.2" and
-rdp-kit-client 20261213.2 are one thing; a fix of the app alone on the same client is
-20261213.2.post1, .post2, ... Before this rule the app counted its own tags (20261212.5
-carried kit 20261212.4); a number never goes below the newest tag, so pip always upgrades.
+rdp-kit-client 20261213.2 are one thing. No .postN (the owner, 2026-12-13: "don't use
+something like .post1"): a change of the app alone waits for the next kit release. Before
+this rule the app counted its own tags (20261212.5 carried kit 20261212.4); a number never
+goes below the newest tag, so pip always upgrades.
 """
 
 import argparse
@@ -35,7 +36,7 @@ NOTES = ROOT / "src" / "rdp_kit_client" / "RELEASE_NOTES.md"
 UNRELEASED = "## Unreleased"
 BUMP_LINE = "- Under the hood: the bundled client is FreeRDP {freerdp} (rdp-release-kit {release})."
 BUMP_RE = re.compile(r"- Under the hood: the bundled client is FreeRDP \S+ \(rdp-release-kit \S+\)\.$")
-TAG_RE = re.compile(r"^(\d{8})\.(\d+)(?:\.post(\d+))?$")  # yyyymmdd.N, or an app-only .postN
+TAG_RE = re.compile(r"^(\d{8})\.(\d+)$")  # yyyymmdd.N, the kit release number
 VERSION_RE = re.compile(r"^\d{8}\.\d+$")  # a kit release and a FreeRDP version look alike
 BUMP_FILES = {"client.lock", "src/rdp_kit_client/RELEASE_NOTES.md"}
 
@@ -79,22 +80,25 @@ def dated(text: str, tag: str) -> str:
     return "\n".join(lines) + "\n"
 
 
-def tag_key(tag: str) -> tuple[int, int, int]:
-    """A dated tag's place in time: 20261213.2 < 20261213.2.post1 < 20261213.3 (PEP 440 too)."""
+def tag_key(tag: str) -> tuple[int, int]:
+    """A dated tag's place in time: 20261213.2 < 20261213.3 < 20261213.10."""
     m = TAG_RE.match(tag)
-    return int(m[1]), int(m[2]), int(m[3] or 0)
+    return int(m[1]), int(m[2])
 
 
 def next_tag(tags: list[str], kit: str | None) -> str:
-    """The next release's number: the kit release the client comes from, or, when that is
-    tagged already, its next .postN (the app changed, the client did not). A number below
-    the newest tag is refused: pip would never upgrade to it (the first kit release after
-    this rule must be newer than the app's last own number, 20261212.5)."""
-    if not kit or not TAG_RE.match(kit) or TAG_RE.match(kit)[3]:
+    """The next release's number: the kit release the client comes from, exactly. When that
+    number is tagged already there is no suffix to invent: the app's change waits for the
+    next kit release. A number below the newest tag is refused too: pip would never upgrade
+    to it (the first kit release after this rule must be newer than the app's last own
+    number, 20261212.5)."""
+    if not kit or not TAG_RE.match(kit):
         sys.exit(f"not a kit release (yyyymmdd.N): {kit!r}")
     ours = [t for t in tags if TAG_RE.match(t)]
-    posts = [tag_key(t)[2] for t in ours if tag_key(t)[:2] == tag_key(kit)[:2]]
-    tag = kit if not posts else f"{kit}.post{max(posts) + 1}"
+    if kit in ours:
+        sys.exit(f"{kit} is tagged already: the app's change waits for the next kit release "
+                 "(no .postN versions).")
+    tag = kit
     newest = max(ours, key=tag_key, default=None)
     if newest and tag_key(tag) <= tag_key(newest):
         sys.exit(f"{tag} would not be newer than the tag {newest}: pip would not upgrade to it. "

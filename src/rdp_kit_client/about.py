@@ -140,14 +140,13 @@ def read_manifest(client: str) -> Manifest | None:
 
 
 OWN_CLIENT = Path(__file__).with_name("client")  # the bundled client's folder, in a wheel
-OWN_RELEASE = re.compile(r"^(\d{8}\.\d+)(?:\.post\d+)?$")
+OWN_RELEASE = re.compile(r"^(\d{8}\.\d+)$")
 
 
 def kit_release(version: str, folder: Path = OWN_CLIENT) -> str | None:
-    """The kit release this rdp-kit-client is (one number, Boss Cong 2026-12-13: 20261213.2, or
-    20261213.2.post1 for a fix of the app alone, is kit 20261213.2): KIT_RELEASE beside the
-    client it bundles, which a wheel carries; else its own version without the .postN (the
-    kit's own pack carries no client and pins this version). None for a version that is no
+    """The kit release this rdp-kit-client is (one number, Boss Cong 2026-12-13: 20261213.2 is kit
+    20261213.2): KIT_RELEASE beside the client it bundles, which a wheel carries; else its
+    own version (the kit's own pack carries no client and pins this version). None for a version that is no
     release (a source checkout's 0.0.0, a .dev build)."""
     try:
         word = (folder / "KIT_RELEASE").read_text(encoding="utf-8", errors="replace").strip()

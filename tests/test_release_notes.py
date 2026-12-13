@@ -18,10 +18,10 @@ def test_sections_are_release_tags_newest_first():
     found = headings()
     releases = [h for h in found if h != "Unreleased"]
     assert found[:1] == ["Unreleased"] or found[0] == releases[0]
-    # yyyymmdd.N, and since 2026-12-13 yyyymmdd.N.postN for a fix of the app alone
-    dated = [h for h in releases if re.fullmatch(r"\d{8}\.\d+(?:\.post\d+)?", h)]
-    key = [(int(m[1]), int(m[2]), int(m[3] or 0)) for m in
-           (re.fullmatch(r"(\d{8})\.(\d+)(?:\.post(\d+))?", h) for h in dated)]
+    # yyyymmdd.N, the kit release number (no .postN since 2026-12-13)
+    dated = [h for h in releases if re.fullmatch(r"\d{8}\.\d+", h)]
+    key = [(int(m[1]), int(m[2])) for m in
+           (re.fullmatch(r"(\d{8})\.(\d+)", h) for h in dated)]
     assert key == sorted(key, reverse=True) and len(set(key)) == len(key)
     assert dated[-1] == "20261107.1"  # the first dated release
     # before it, the 0.x tags as published, with their dates, newest first

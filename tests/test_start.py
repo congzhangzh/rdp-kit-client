@@ -164,10 +164,10 @@ def test_no_option_opens_the_window():
 
 
 @pytest.mark.parametrize("version, release", [
-    ("20261213.2", "20261213.2"), ("20261213.2.post1", "20261213.2"), ("20261213.2.post12", "20261213.2")])
+    ("20261213.2", "20261213.2"), ("20261213.10", "20261213.10")])
 def test_version_leads_with_the_kit_release(monkeypatch, capsys, tmp_path, version, release):
-    """One number (2026-12-13): the app is the kit release whose client it bundles, .postN for a
-    fix of the app alone; --version says the kit's number first."""
+    """One number (2026-12-13): the app is the kit release whose client it bundles, ;
+    --version says the kit's number first."""
     from rdp_kit_client import about
     monkeypatch.setattr(about, "OWN_CLIENT", tmp_path)  # no bundled client: the kit's own pack
     monkeypatch.setattr("rdp_kit_client.__version__", version)
