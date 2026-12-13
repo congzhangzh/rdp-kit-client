@@ -442,6 +442,14 @@ TEXTS = {
             "{session}：无法保持 {mode}：{why}",
         "{session}: transport {name}":
             "{session}：传输 {name}",
+        "Your old 'Use UDP' setting is now Transport: Auto (QUIC first, then TCP + UDP if the server offers it).":
+            "你原来的“使用 UDP”设置现在是传输方式：自动（先用 QUIC，然后用 TCP，服务器提供 UDP 时加上 UDP）。",
+        "Your old 'Use QUIC' setting is now Transport: Auto (QUIC first, then TCP if QUIC gives no answer).":
+            "你原来的“使用 QUIC”设置现在是传输方式：自动（先用 QUIC，QUIC 没有回应时用 TCP）。",
+        "Your old 'Use UDP' and 'Use QUIC' settings are now Transport: Auto (QUIC first, then TCP + UDP if the server offers it).":
+            "你原来的“使用 UDP”和“使用 QUIC”设置现在是传输方式：自动（先用 QUIC，然后用 TCP，服务器提供 UDP 时加上 UDP）。",
+        "Your old settings used neither UDP nor QUIC, so Transport is now TCP only, as this connection connected before.":
+            "你原来的设置既没用 UDP 也没用 QUIC，所以传输方式现在是“仅 TCP”，和这个连接以前一样。",
         "Extra arguments": "额外参数",
         "e.g.  {example}": "例如  {example}",
         # Before / after
@@ -858,6 +866,14 @@ TEXTS = {
             "{session}: {mode}を守れませんでした: {why}",
         "{session}: transport {name}":
             "{session}: 転送 {name}",
+        "Your old 'Use UDP' setting is now Transport: Auto (QUIC first, then TCP + UDP if the server offers it).":
+            "以前の「UDPを使う」設定は、転送方式「自動」になりました(まずQUIC、次にTCP、サーバーが対応していればUDPも)。",
+        "Your old 'Use QUIC' setting is now Transport: Auto (QUIC first, then TCP if QUIC gives no answer).":
+            "以前の「QUICを使う」設定は、転送方式「自動」になりました(まずQUIC、応答がなければTCP)。",
+        "Your old 'Use UDP' and 'Use QUIC' settings are now Transport: Auto (QUIC first, then TCP + UDP if the server offers it).":
+            "以前の「UDPを使う」と「QUICを使う」の設定は、転送方式「自動」になりました(まずQUIC、次にTCP、サーバーが対応していればUDPも)。",
+        "Your old settings used neither UDP nor QUIC, so Transport is now TCP only, as this connection connected before.":
+            "以前の設定はUDPもQUICも使っていなかったため、転送方式は「TCPのみ」になりました。この接続のこれまでどおりです。",
         "Extra arguments": "追加の引数",
         "e.g.  {example}": "例:  {example}",
         "Before connecting": "接続前に実行",
@@ -1273,6 +1289,14 @@ TEXTS = {
             "{session} : {mode} n'a pas pu être gardé : {why}",
         "{session}: transport {name}":
             "{session} : transport {name}",
+        "Your old 'Use UDP' setting is now Transport: Auto (QUIC first, then TCP + UDP if the server offers it).":
+            "Votre ancien réglage « Utiliser l'UDP » est maintenant Transport : Auto (QUIC d'abord, puis TCP + UDP si le serveur le propose).",
+        "Your old 'Use QUIC' setting is now Transport: Auto (QUIC first, then TCP if QUIC gives no answer).":
+            "Votre ancien réglage « Utiliser QUIC » est maintenant Transport : Auto (QUIC d'abord, puis TCP si QUIC ne répond pas).",
+        "Your old 'Use UDP' and 'Use QUIC' settings are now Transport: Auto (QUIC first, then TCP + UDP if the server offers it).":
+            "Vos anciens réglages « Utiliser l'UDP » et « Utiliser QUIC » sont maintenant Transport : Auto (QUIC d'abord, puis TCP + UDP si le serveur le propose).",
+        "Your old settings used neither UDP nor QUIC, so Transport is now TCP only, as this connection connected before.":
+            "Vos anciens réglages n'utilisaient ni l'UDP ni QUIC : Transport est maintenant TCP seulement, comme cette connexion se connectait avant.",
         "Extra arguments": "Arguments supplémentaires",
         "e.g.  {example}": "p. ex.  {example}",
         "Before connecting": "Avant la connexion",

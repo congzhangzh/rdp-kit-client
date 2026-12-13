@@ -59,6 +59,16 @@ def of_saved(v: dict) -> str:
     return mode if mode in MODES else DEFAULT
 
 
+def old_ticks(v: dict) -> str | None:
+    """Which of the two old ticks a connection had, saved before Transport: "udp", "quic",
+    "both" or "none" (of_saved's mode for it is said once, never changed silently); None for
+    one saved with a Transport."""
+    if "transport" in v:
+        return None
+    udp, quic = bool(v.get("udp")), bool(v.get("quic"))
+    return "both" if udp and quic else "udp" if udp else "quic" if quic else "none"
+
+
 def args(mode: str, knows: bool) -> list[str]:
     """What the client gets for a mode: /transport:<mode>, plus +auto-reconnect where RDP-UDP
     may carry channels (auto, tcp+udp). knows: False for a client whose /help does not name

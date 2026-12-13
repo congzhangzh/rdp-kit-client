@@ -1435,28 +1435,58 @@ def test_transport_is_one_choice_saved_per_connection(make_ui, fake_client, monk
     assert "+auto-reconnect" not in sent(fake_client)
 
 
-def test_an_earlier_versions_ticks_open_as_a_mode(make_ui, fake_client):
-    """Saved by an earlier version: a ticked QUIC or UDP box opens as Auto, neither ticked as
-    TCP only (what that client was told: tcp-only, no /quic); either counts as no change, and
-    Connect from the list sends the mode without opening the form first."""
+@pytest.mark.parametrize("ticks, mode, shown, said", [
+    ({"udp": True, "quic": False}, "auto", "Auto",
+     "Your old 'Use UDP' setting is now Transport: Auto (QUIC first, then TCP + UDP if the server "
+     "offers it)."),
+    ({"udp": False, "quic": True}, "auto", "Auto",
+     "Your old 'Use QUIC' setting is now Transport: Auto (QUIC first, then TCP if QUIC gives no "
+     "answer)."),
+    ({"udp": True, "quic": True}, "auto", "Auto",
+     "Your old 'Use UDP' and 'Use QUIC' settings are now Transport: Auto (QUIC first, then TCP + "
+     "UDP if the server offers it)."),
+    ({"udp": False, "quic": False}, "tcp", "TCP only",
+     "Your old settings used neither UDP nor QUIC, so Transport is now TCP only, as this "
+     "connection connected before."),
+])
+def test_an_earlier_versions_ticks_open_as_a_mode_and_say_so(make_ui, fake_client, ticks, mode,
+                                                             shown, said):
+    """Saved by an earlier version: a ticked UDP or QUIC box opens as Auto, neither ticked as
+    TCP only (what that client was told: tcp-only, no /quic), never TCP + UDP (which ends a
+    connection the old "when the server offers it" box kept on TCP). Never silent: the log
+    says it at start, and the line under Transport while the connection shows, until it is
+    saved with its Transport; it counts as no change, and Connect from the list sends the mode."""
+    from rdp_kit_client import app
     ui = make_ui()
     ui.store.parent.mkdir(parents=True, exist_ok=True)
-    ui.store.write_text(json.dumps({
-        "quic": {"host": "a.example.com", "quic": True, "udp": False},
-        "udp": {"host": "b.example.com", "quic": False, "udp": True},
-        "plain": {"host": "c.example.com", "quic": False, "udp": False},
-    }), encoding="utf-8")
+    ui.store.write_text(json.dumps({"lab": {"host": "a.example.com", **ticks},
+                                    "new": {"host": "b.example.com", "transport": mode}}),
+                        encoding="utf-8")
     again = make_ui()
-    for name, mode, shown in (("quic", "auto", "Auto"), ("udp", "auto", "Auto"),
-                              ("plain", "tcp", "TCP only")):
-        assert again.saved[name]["transport"] == mode and "udp" not in again.saved[name]
-        again.saved_list.selection_set(again.visible.index(name))
-        again._on_select()
-        again.saved_list.selection_clear(0, "end")
-        assert again.transport_box.get() == shown and not again._changed()
-    assert again._launch("plain", again.saved["plain"], "s3cret!") is True
+    assert f"'lab': {said} (saved at the next Save)" in log_text(again)
+    assert "'new':" not in log_text(again)  # saved with a Transport: nothing to say
+    assert again.saved["lab"]["transport"] == mode and "udp" not in again.saved["lab"]
+    again.saved_list.selection_set(again.visible.index("lab"))
+    again._on_select()
+    assert again.transport_box.get() == shown and not again._changed()
+    assert again.transport_line.cget("text") == said
+    assert str(again.transport_line.cget("foreground")) not in ("red", "gray")  # plain
+    again.saved_list.selection_clear(0, "end")
+    again.saved_list.selection_set(again.visible.index("new"))
+    again._on_select()
+    assert again.transport_line.cget("text") == app.TRANSPORT_HELP[mode]
+    assert again._launch("lab", again.saved["lab"], "s3cret!") is True
     pump(again, fake_client.exists)
-    assert about_transport(sent(fake_client)) == ["/transport:tcp"]
+    assert about_transport(sent(fake_client)) == [f"/transport:{mode}"]
+    # chosen again, or saved: its help, not the notice
+    again.saved_list.selection_clear(0, "end")
+    again.saved_list.selection_set(again.visible.index("lab"))
+    again._on_select()
+    click(again, button(again, "Save"))
+    assert again.transport_line.cget("text") == app.TRANSPORT_HELP[mode]
+    assert json.loads(again.store.read_text(encoding="utf-8"))["lab"]["transport"] == mode
+    third = make_ui()
+    assert "'lab':" not in log_text(third)
 
 
 @pytest.mark.parametrize("mode, build, words", [

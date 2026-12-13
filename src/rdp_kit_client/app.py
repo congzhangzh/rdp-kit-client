@@ -363,6 +363,17 @@ TRANSPORT_HELP = {
 }
 
 
+# a connection saved with the two old ticks: what its Transport is now, said under the list
+# while it shows (until it is saved with its Transport) and in the log at start (the product
+# owner, 2026-12-13: the migration is never silent). Keyed by transport.old_ticks.
+TRANSPORT_WAS = {
+    "udp": "Your old 'Use UDP' setting is now Transport: Auto (QUIC first, then TCP + UDP if the server offers it).",
+    "quic": "Your old 'Use QUIC' setting is now Transport: Auto (QUIC first, then TCP if QUIC gives no answer).",
+    "both": "Your old 'Use UDP' and 'Use QUIC' settings are now Transport: Auto (QUIC first, then TCP + UDP if the server offers it).",
+    "none": "Your old settings used neither UDP nor QUIC, so Transport is now TCP only, as this connection connected before.",
+}
+
+
 def transport_route_problem(v: dict) -> str | None:
     """Why the chosen mode can't go the way this connection goes (SSH, a proxy), None when it
     can. Needs no client: QUIC and RDP-UDP go to the server directly, never through either."""
@@ -1898,6 +1909,8 @@ class App(ttk.Frame):
         self.filter = tk.StringVar()
         self.store = config_dir() / "profiles.json"
         self.load_notes: list[str] = [adopted] if adopted else []  # logged once the log is up
+        # saved with the old UDP / QUIC ticks: name -> (which, its Transport now), said until saved
+        self.transport_was: dict[str, tuple[str, str]] = {}
         self.saved = self._load_saved()
         self.passwords: dict[str, str] = {}  # per saved connection, memory only
         self.sessions: list[Session] = []
@@ -3269,6 +3282,10 @@ class App(ttk.Frame):
         if client and not problem:
             problem = transport_client_problem(mode, self._knows(client, transport.ARG),
                                                self._has_quic(client), self._has_udp(client))
+        was = self.transport_was.get(self.name.get())
+        if not problem and was and was[1] == mode:  # an old tick, now this mode: said plainly
+            self.transport_line.configure(text=tr(TRANSPORT_WAS[was[0]]), foreground="")
+            return
         self.transport_line.configure(text=problem or tr(TRANSPORT_HELP[mode]),
                                       foreground="red" if problem else "gray")
 
@@ -3928,8 +3945,13 @@ class App(ttk.Frame):
         except (OSError, ValueError):
             return {}
         for name, v in data.items():
-            # the two ticks of earlier versions become one Transport (saved at the next Save)
+            # the two ticks of earlier versions become one Transport (saved at the next Save),
+            # said in the log now and under the list while that connection shows
+            was = transport.old_ticks(v)
             v["transport"] = transport.of_saved(v)
+            if was:
+                self.transport_was[name] = (was, v["transport"])
+                self.load_notes.append(f"'{name}': {TRANSPORT_WAS[was]} (saved at the next Save)")
             v.pop("udp", None)
             v.pop("quic", None)
             client = v.get("client", "")
@@ -4092,6 +4114,8 @@ class App(ttk.Frame):
             self.passwords[name] = self.password.get()
         self.original = self._values()
         self._write_saved()
+        if self.transport_was.pop(name, None):  # saved with its Transport: nothing left to say
+            self._transport_state()
         if old and (credentials.key(old) != credentials.key(v) or not v["remember_password"]):
             self._release_password(old)  # it logs in elsewhere now, or is not to be kept
         password = self.passwords.get(name)

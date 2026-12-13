@@ -153,3 +153,13 @@ def test_the_running_list_shows_the_short_name(name, short):
 ])
 def test_the_build_is_read_from_buildconfig(said, flag, has):
     assert transport.built(said, flag) is has
+
+
+@pytest.mark.parametrize("saved, was", [
+    ({"udp": True, "quic": False}, "udp"), ({"udp": False, "quic": True}, "quic"),
+    ({"udp": True, "quic": True}, "both"), ({"udp": False, "quic": False}, "none"),
+    ({"host": "h"}, "none"),  # saved before either tick
+    ({"transport": "auto", "udp": True}, None),  # saved with a Transport: nothing to say
+])
+def test_which_old_ticks_a_connection_had(saved, was):
+    assert transport.old_ticks(saved) == was
