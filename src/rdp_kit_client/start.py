@@ -53,9 +53,10 @@ def command_line(argv: list[str]) -> tuple[int, str] | None:
     opened the window on a Mac, from an ssh session)."""
     if not argv:
         return None
-    from rdp_kit_client import __version__
+    from rdp_kit_client import __version__, about
     if argv[0] in ("--version", "-V"):
-        return 0, f"rdp-kit-client {__version__}"
+        # the kit's number first: the app carries it (one number, 2026-12-13)
+        return 0, f"{about.kit_line(__version__)}\nrdp-kit-client {__version__}"
     if argv[0] in ("--help", "-h"):
         return 0, f"rdp-kit-client {__version__}\n{USAGE}"
     return 2, f"rdp-kit-client: unknown option {argv[0]}\n{USAGE}"

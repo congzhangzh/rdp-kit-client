@@ -1416,6 +1416,8 @@ class About(tk.Toplevel):
     def _fill(self):
         for child in self.grid_frame.winfo_children():
             child.destroy()
+        kit = about.kit_release(__version__)
+        self._row(tr("Kit"), (kit, f"{about.KIT}/releases/tag/{kit}") if kit else tr("not known"))
         self._row(tr("Commit"), (short(self.commit), about.commit_link(self.commit))
                   if self.commit else tr("not known"))
         self._row(tr("License"), "Apache-2.0")
@@ -1532,7 +1534,8 @@ class About(tk.Toplevel):
 
     def report(self) -> str:
         """All of it as text, full commits, the home folder as ~: for a bug report."""
-        lines = [f"{NAME} {__version__}" + (f" (commit {self.commit})" if self.commit else "")]
+        lines = [about.kit_line(__version__),  # the one number first (2026-12-13)
+                 f"{NAME} {__version__}" + (f" (commit {self.commit})" if self.commit else "")]
         if not self.client:
             lines.append("client: none found")
         else:

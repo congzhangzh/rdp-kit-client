@@ -1,5 +1,6 @@
 # Runs only for a release tag, yyyymmdd.index (20261107.1, the index counting that
-# day's releases from 1): builds the wheels, tries them on every platform and
+# day's releases from 1; since 2026-12-13 the kit release whose client it bundles, and
+# yyyymmdd.N.postN for an app-only fix on it: scripts/client_bump.py next-tag): builds the wheels, tries them on every platform and
 # publishes them to PyPI through trusted publishing (no API token). The tests run on
 # every push to main, in test.yml; publish waits for that run on the tag's commit and
 # needs it green (20261107.2 was published while its macOS test was red). A commit
@@ -17,11 +18,13 @@ name: release
 
 on:
   push:
-    tags: ["[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9].[0-9]+"]
+    # the kit release whose client it bundles, or an app-only fix on it: yyyymmdd.N.postN
+    tags: ["[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9].[0-9]+",
+           "[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9].[0-9]+.post[0-9]+"]
   workflow_dispatch:
     inputs:
       tag:
-        description: the dated tag to release, yyyymmdd.N; run with --ref set to that tag
+        description: the dated tag to release, yyyymmdd.N[.postN]; run with --ref set to that tag
         required: false
         default: ""
       try:
@@ -48,8 +51,8 @@ jobs:
         env:
           TAG: ${{ inputs.tag }}
         run: |
-          if [[ ! "$TAG" =~ ^[0-9]{8}\.[0-9]+$ || "$GITHUB_REF" != "refs/tags/$TAG" ]]; then
-            echo "::error::run it on the tag itself: --ref <yyyymmdd.N> -f tag=<the same>"
+          if [[ ! "$TAG" =~ ^[0-9]{8}\.[0-9]+(\.post[0-9]+)?$ || "$GITHUB_REF" != "refs/tags/$TAG" ]]; then
+            echo "::error::run it on the tag itself: --ref <yyyymmdd.N[.postN]> -f tag=<the same>"
             exit 1
           fi
       - uses: actions/checkout@v5

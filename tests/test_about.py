@@ -208,3 +208,19 @@ def test_about_with_no_client(make_ui, home, monkeypatch):
     window = open_about(ui)
     assert "<no client found>" in labels(window)
     window.destroy()
+
+
+@pytest.mark.parametrize("beside, version, kit", [
+    ("20261213.2\n", "20261213.2.post1", "20261213.2"),   # a wheel: its client's own release
+    ("20261213.3\n", "20261213.2", "20261213.3"),         # the client wins: it is what runs
+    (None, "20261213.2.post3", "20261213.2"),             # the kit's pack: the version says it
+    ("not a release\n", "20261213.2", "20261213.2"),
+    (None, "0.0.0", None),                                # a source checkout
+    (None, "20261213.3.dev2+g1234567", None),             # a build between releases
+])
+def test_the_kit_release_of_this_app(tmp_path, beside, version, kit):
+    if beside is not None:
+        (tmp_path / "KIT_RELEASE").write_text(beside, encoding="utf-8")
+    assert about.kit_release(version, tmp_path) == kit
+    assert about.kit_line(version, tmp_path) == (f"kit {kit}" if kit else
+                                                 "kit: not known (not a release)")

@@ -48,14 +48,33 @@ def test_dating_the_notes():
         client_bump.dated(HEAD + OLD, "20261115.2")
 
 
-@pytest.mark.parametrize("tags, today, tag", [
-    (["20261115.1", "0.5.0"], "20261115", "20261115.2"),
-    (["20261115.1", "20261115.10", "20261115.9"], "20261115", "20261115.11"),
-    (["20261112.2"], "20261115", "20261115.1"),
-    (["20261116.1"], "20261115", "20261116.2"),  # tagged ahead of this clock: stay newer
+@pytest.mark.parametrize("tags, kit, tag", [
+    (["20261212.5", "0.5.0"], "20261213.2", "20261213.2"),  # the kit's own number
+    (["20261212.5", "20261213.2"], "20261213.2", "20261213.2.post1"),  # the app alone changed
+    (["20261213.2", "20261213.2.post1", "20261213.2.post9"], "20261213.2", "20261213.2.post10"),
+    (["20261213.2.post1", "20261213.2"], "20261213.3", "20261213.3"),  # a newer kit: its number
+    (["20261212.5"], "20261212.5", "20261212.5.post1"),  # the app's own old 20261212.5 is taken
 ])
-def test_next_tag(tags, today, tag):
-    assert client_bump.next_tag(tags, today) == tag
+def test_next_tag_is_the_kits_release(tags, kit, tag):
+    """One number: rdp-kit-client carries the kit release whose client it bundles; a fix of the
+    app alone on that client is its .postN."""
+    assert client_bump.next_tag(tags, kit) == tag
+
+
+@pytest.mark.parametrize("tags, kit", [
+    (["20261212.5"], "20261212.4"),  # the app's own last number is newer: pip would not upgrade
+    (["20261213.1"], "20261213.1.post1"),  # not a kit release
+    (["20261213.1"], None),  # client.lock without its release line
+])
+def test_next_tag_never_goes_back(tags, kit):
+    with pytest.raises(SystemExit):
+        client_bump.next_tag(tags, kit)
+
+
+def test_tags_sort_with_their_posts():
+    tags = ["20261213.2.post1", "20261212.5", "20261213.10", "20261213.2", "20261213.3"]
+    assert sorted(tags, key=client_bump.tag_key) == [
+        "20261212.5", "20261213.2", "20261213.2.post1", "20261213.3", "20261213.10"]
 
 
 @pytest.fixture

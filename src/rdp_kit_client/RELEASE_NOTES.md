@@ -13,6 +13,9 @@ Releases before 2026-11-07 had `0.x` tags; their sections keep those versions, w
   never changed quietly. Running shows what each connection got. A connection saved with
   either tick opens as Auto, one with neither as TCP only, as it connected before. With a
   client from before this choice, only Auto connects.
+- One number: RDP Kit Client now has the number of the kit release whose client it carries
+  (a fix of the app alone adds .post1, .post2, ...). `rdp-kit-client --version` and the
+  report that About copies start with "kit <release>", and About shows it with a link.
 
 ## 20261213.1
 

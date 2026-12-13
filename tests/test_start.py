@@ -131,6 +131,7 @@ def test_windows_keeps_it_in_appdata(tmp_path, monkeypatch):
 @pytest.mark.parametrize("argv, code, text", [
     (["--version"], 0, "rdp-kit-client 1.2.3"),
     (["-V"], 0, "rdp-kit-client 1.2.3"),
+    (["--version"], 0, "kit: not known (not a release)\nrdp-kit-client 1.2.3"),  # 1.2.3: no release
     (["--help"], 0, "usage: rdp-kit-client [--version | --help]"),
     (["--doctor"], 2, "rdp-kit-client: unknown option --doctor"),
 ])
@@ -160,3 +161,17 @@ def test_without_a_console_the_answer_goes_to_a_message_box(monkeypatch):
 
 def test_no_option_opens_the_window():
     assert start.command_line([]) is None
+
+
+@pytest.mark.parametrize("version, release", [
+    ("20261213.2", "20261213.2"), ("20261213.2.post1", "20261213.2"), ("20261213.2.post12", "20261213.2")])
+def test_version_leads_with_the_kit_release(monkeypatch, capsys, tmp_path, version, release):
+    """One number (2026-12-13): the app is the kit release whose client it bundles, .postN for a
+    fix of the app alone; --version says the kit's number first."""
+    from rdp_kit_client import about
+    monkeypatch.setattr(about, "OWN_CLIENT", tmp_path)  # no bundled client: the kit's own pack
+    monkeypatch.setattr("rdp_kit_client.__version__", version)
+    monkeypatch.setattr(sys, "argv", ["rdp-kit-client", "--version"])
+    with pytest.raises(SystemExit):
+        start.main()
+    assert capsys.readouterr().out == f"kit {release}\nrdp-kit-client {version}\n"

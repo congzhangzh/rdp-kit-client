@@ -139,6 +139,31 @@ def read_manifest(client: str) -> Manifest | None:
     return None
 
 
+OWN_CLIENT = Path(__file__).with_name("client")  # the bundled client's folder, in a wheel
+OWN_RELEASE = re.compile(r"^(\d{8}\.\d+)(?:\.post\d+)?$")
+
+
+def kit_release(version: str, folder: Path = OWN_CLIENT) -> str | None:
+    """The kit release this rdp-kit-client is (one number, Boss Cong 2026-12-13: 20261213.2, or
+    20261213.2.post1 for a fix of the app alone, is kit 20261213.2): KIT_RELEASE beside the
+    client it bundles, which a wheel carries; else its own version without the .postN (the
+    kit's own pack carries no client and pins this version). None for a version that is no
+    release (a source checkout's 0.0.0, a .dev build)."""
+    try:
+        word = (folder / "KIT_RELEASE").read_text(encoding="utf-8", errors="replace").strip()
+    except OSError:
+        word = ""
+    if RELEASE.match(word):
+        return word
+    return m[1] if (m := OWN_RELEASE.match(version)) else None
+
+
+def kit_line(version: str, folder: Path = OWN_CLIENT) -> str:
+    """The first line of --version and of About's report: "kit 20261213.2"."""
+    release = kit_release(version, folder)
+    return f"kit {release}" if release else "kit: not known (not a release)"
+
+
 def kit_links(m: Manifest) -> tuple[str | None, str | None]:
     """The kit release's page, and its commit's."""
     return (f"{KIT}/releases/tag/{m.kit_release}" if m.kit_release else None,
