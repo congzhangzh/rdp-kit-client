@@ -5,7 +5,7 @@ Before a tag, rename "Unreleased" to that version: a release without its section
 before anything is published. The window shows these notes under *About*.
 Releases before 2026-11-07 had `0.x` tags; their sections keep those versions, with the date.
 
-## 20261213.1.post1
+## Unreleased
 
 - Transport is one choice. Advanced has a Transport list in place of the UDP and QUIC ticks:
   Auto (QUIC first; with no answer in 5 s, TCP, with UDP when the server offers it), QUIC only,
@@ -15,7 +15,7 @@ Releases before 2026-11-07 had `0.x` tags; their sections keep those versions, w
   line under the list says so until you save it. With a client from before this choice, only
   Auto connects.
 - One number: RDP Kit Client now has the number of the kit release whose client it carries
-  (a fix of the app alone adds .post1, .post2, ...). `rdp-kit-client --version` and the
+  (a change of the app alone comes with the next kit release). `rdp-kit-client --version` and the
   report that About copies start with "kit <release>", and About shows it with a link.
 
 ## 20261213.1
