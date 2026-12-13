@@ -276,7 +276,7 @@ def test_a_client_saved_from_an_older_release_becomes_auto(make_ui, fake_client,
     assert again.saved["mine"]["client"] == "/usr/bin/sdl-freerdp3"
     log = log_text(again)
     assert f"'lab': its client {old} came with another RDP Kit Client or freerdp-tk" in log
-    assert "'mine'" not in log
+    assert "'mine': its client" not in log  # (its old Transport ticks are said, not its client)
     again.saved_list.selection_set(again.visible.index("lab"))
     again._on_select()
     assert again.name.get() == "lab"
