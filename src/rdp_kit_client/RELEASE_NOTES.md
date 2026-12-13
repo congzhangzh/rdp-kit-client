@@ -5,7 +5,7 @@ Before a tag, rename "Unreleased" to that version: a release without its section
 before anything is published. The window shows these notes under *About*.
 Releases before 2026-11-07 had `0.x` tags; their sections keep those versions, with the date.
 
-## Unreleased
+## 20261213.1.post1
 
 - Transport is one choice. Advanced has a Transport list in place of the UDP and QUIC ticks:
   Auto (QUIC first; with no answer in 5 s, TCP, with UDP when the server offers it), QUIC only,
