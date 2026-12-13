@@ -17,7 +17,8 @@ def keys_in_source() -> set[str]:
     """The English texts the window passes to tr() and tr_in(), plus the list choices."""
     keys = {app.PLACEHOLDERS, *app.SHOWN_CHOICES, i18n.NOTICE, i18n.REFUSED_LOGIN,  # tr(i18n.X)
             i18n.CJK_TK_HINT, i18n.CJK_TK_HINT_FOR,  # tr_in(code, i18n.X)
-            *app.usbdev.KINDS}  # tr(d["kind"]) in the USB list
+            *app.usbdev.KINDS,  # tr(d["kind"]) in the USB list
+            *app.TRANSPORT_HELP.values(), *app.transport.LABELS.values()}  # the Transport list
     for node in ast.walk(ast.parse(SOURCE.read_text(encoding="utf-8"))):
         if not isinstance(node, ast.Call):
             continue

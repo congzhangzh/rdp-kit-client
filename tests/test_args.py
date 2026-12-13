@@ -448,83 +448,6 @@ def test_the_camera_is_shared_only_when_ticked():
     assert "/dvc:rdpecam" not in build_args({"host": "h", "camera": True}, "", camera=False)
 
 
-def multitransport(args):
-    return [a for a in args if a.startswith("/multitransport")]
-
-
-def test_udp_only_when_ticked_and_tcp_only_otherwise():
-    """Off by default. A client built with UDP gets /multitransport:udp when the box is
-    ticked and /multitransport:tcp-only when it is not (TCP unless ticked, whatever the
-    client's own default); a client without UDP gets neither, ticked or not."""
-    assert app.FIELDS["udp"] is False
-    assert multitransport(build_args({"host": "h"}, "")) == []
-    assert multitransport(build_args({"host": "h", "udp": True}, "")) == []
-    assert multitransport(build_args({"host": "h"}, "", udp=True)) == ["/multitransport:tcp-only"]
-    assert multitransport(build_args({"host": "h", "udp": True}, "", udp=True)) == \
-        ["/multitransport:udp"]
-
-
-def test_udp_ticked_also_reconnects():
-    """A ticked box also gets +auto-reconnect (a dead UDP path ends the connection, the client
-    comes back on TCP); unticked, or a client without UDP, gets none; -auto-reconnect in the
-    extra arguments comes after it and so still wins."""
-    ticked = build_args({"host": "h", "udp": True}, "", udp=True)
-    assert "+auto-reconnect" in ticked
-    assert ticked.index("+auto-reconnect") == ticked.index("/multitransport:udp") + 1
-    assert "+auto-reconnect" not in build_args({"host": "h"}, "", udp=True)
-    assert "+auto-reconnect" not in build_args({"host": "h", "udp": True}, "")
-    off = build_args({"host": "h", "udp": True, "extra": "-auto-reconnect"}, "", udp=True)
-    assert off.index("-auto-reconnect") > off.index("+auto-reconnect")
-
-
-@pytest.mark.parametrize("said, has", [
-    ("Build configuration: WITH_GFX_AV1=ON WITH_RDPEUDP=ON WITH_RDPEUDP_DEFAULT=OFF", True),
-    ("Build configuration: WITH_RDPEUDP=ON WITH_RDPEUDP_SERVER=ON", True),  # upstream's
-    ("Build configuration: WITH_GFX_AV1=ON WITH_RDPEUDP=OFF", False),
-    ("Build configuration: WITH_RDPEUDP_SERVER=ON", False),  # not the client's UDP
-    ("Build configuration: WITH_GFX_AV1=ON", False),  # the Windows client, LibreSSL
-    (None, None),  # no answer
-])
-def test_udp_is_read_from_buildconfig(said, has):
-    assert app.built_with_udp(said) is has
-
-
-def test_quic_only_when_ticked_and_built_with_it():
-    """Off by default. A client built with QUIC gets /quic (the default port, UDP 3387) when
-    the box is ticked and nothing when it is not (TCP, as before: no tcp-only counterpart); a
-    client without QUIC never gets it, ticked or not."""
-    assert app.FIELDS["quic"] is False
-    assert "/quic" not in build_args({"host": "h"}, "")
-    assert "/quic" not in build_args({"host": "h", "quic": True}, "")
-    assert "/quic" not in build_args({"host": "h"}, "", quic=True)
-    ticked = build_args({"host": "h", "quic": True}, "", quic=True)
-    assert [a for a in ticked if a.startswith("/quic")] == ["/quic"]
-
-
-def test_quic_and_udp_are_independent():
-    """Both may be ticked: FreeRDP declines RDP-UDP on a QUIC connection and applies it when
-    it fell back to TCP. QUIC does not change what the UDP box sends, nor UDP what QUIC sends."""
-    both = build_args({"host": "h", "quic": True, "udp": True}, "", udp=True, quic=True)
-    assert "/quic" in both and multitransport(both) == ["/multitransport:udp"]
-    quic_only = build_args({"host": "h", "quic": True}, "", udp=True, quic=True)
-    assert "/quic" in quic_only and multitransport(quic_only) == ["/multitransport:tcp-only"]
-    assert "+auto-reconnect" not in quic_only
-    udp_only = build_args({"host": "h", "udp": True}, "", udp=True, quic=True)
-    assert "/quic" not in udp_only and multitransport(udp_only) == ["/multitransport:udp"]
-
-
-@pytest.mark.parametrize("said, has", [
-    ("Build configuration: WITH_GFX_AV1=ON WITH_RDPEUDP=ON WITH_QUIC=ON", True),
-    ("Build configuration: WITH_QUIC=ON WITH_RDPEUDP=ON WITH_RDPEUDP_DEFAULT=OFF", True),
-    ("Build configuration: WITH_GFX_AV1=ON WITH_QUIC=OFF", False),
-    ("Build configuration: WITH_RDPEUDP=ON WITH_RDPEUDP_DEFAULT=OFF", False),  # UDP, no QUIC
-    ("Build configuration: WITH_GFX_AV1=ON", False),
-    (None, None),  # no answer
-])
-def test_quic_is_read_from_buildconfig(said, has):
-    assert app.built_with_quic(said) is has
-
-
 @pytest.mark.parametrize("said, has", [
     ("Build configuration: WITH_FFMPEG=ON CHANNEL_RDPECAM=ON CHANNEL_RDPECAM_CLIENT=ON", True),
     ("Build configuration: WITH_FFMPEG=ON CHANNEL_RDPECAM_CLIENT=OFF", False),
@@ -536,7 +459,7 @@ def test_the_camera_channel_is_read_from_buildconfig(said, has):
 
 # A quiet Log level still lets the INFO lines the window reads through: the statistics channel's
 # ("server can:", "server screens:"), which the server memory reads (the product owner,
-# 2026-12-03), and the transport's ("connected over QUIC", "over TCP: QUIC got no answer"),
+# 2026-12-03), and the transport's ("transport: asked <mode>, got <name>"),
 # which Running reads (the product owner's QUIC check, F1)
 TAG = "com.freerdp.channels.astats.client"
 TRANSPORT = "com.freerdp.core.transport"
@@ -577,38 +500,3 @@ def test_the_filter_merges_with_the_users(extra, filters):
     assert [a for a in args if a.startswith("/log-filters")] == filters
     if "/scale:140" in extra:
         assert "/scale:140" in args  # the rest of theirs stays
-
-
-@pytest.mark.parametrize("v, why", [
-    ({}, None),
-    ({"pre": "ssh -N -D 127.0.0.1:%L -o ExitOnForwardFailure=yes -o BatchMode=yes me@jump",
-      "proxy": "socks5://127.0.0.1:%L"}, "SSH"),  # what "Fill in: SSH tunnel" writes
-    ({"pre": "ssh -N -L 13389:rdp.lan:3389 jump"}, "SSH"),  # a tunnel of one's own
-    ({"pre": "/usr/bin/ssh -N -L 13389:rdp.lan:3389 jump"}, "SSH"),
-    ({"pre": "C:\\Windows\\System32\\OpenSSH\\ssh.exe -N -L 13389:rdp.lan:3389 jump"}, "SSH"),
-    ({"pre": "wg-quick up lab; sleep 1"}, None),  # a VPN: direct, QUIC can pass
-    ({"pre": "sshuttle -r jump 0/0"}, None),  # not ssh itself (sshuttle carries TCP only, but
-                                              # it is not what this asks)
-    ({"proxy": "http://proxy.lan:3128"}, "a proxy"),  # FreeRDP never tries QUIC through one
-    ({"proxy": "   "}, None),
-])
-def test_quic_is_blocked_through_ssh_or_a_proxy(v, why):
-    said = app.quic_blocked(v)
-    if why is None:
-        assert said is None
-    else:
-        assert said == f"QUIC needs a direct connection; this one goes through {why}."
-
-
-@pytest.mark.parametrize("line, said", [
-    (("[09:15:51:123] [INFO][com.freerdp.core.transport] - [transport_connect_quic]: connected over QUIC "
-      "(UDP 192.0.2.5:3387, BBRv3)"), (True, "UDP 192.0.2.5:3387, BBRv3", "")),
-    (("[INFO][com.freerdp.core.transport] - [transport_connect_quic]: over TCP: QUIC got no answer at "
-      "192.0.2.5:3387 in 5.0 s (if this was the first connection since the server started, the next one can use "
-      "QUIC; otherwise the server doesn't offer QUIC here)"),
-     (False, "192.0.2.5:3387", "5.0")),
-    ("[INFO][com.freerdp.core.quic] - [quic_client_connect]: QUIC: no answer from 192.0.2.5:3387", None),
-    ("[INFO][com.freerdp.codec.av1] - [av1_init]: AV1 decoder: dav1d (software)", None),
-])
-def test_the_transport_is_read_from_the_clients_line(line, said):
-    assert app.transport_of(line) == said

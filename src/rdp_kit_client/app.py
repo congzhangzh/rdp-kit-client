@@ -41,7 +41,7 @@ from datetime import datetime
 from pathlib import Path
 from tkinter import filedialog, font, messagebox, simpledialog, ttk
 
-from rdp_kit_client import __version__, about, codec_list, credentials, i18n
+from rdp_kit_client import __version__, about, codec_list, credentials, i18n, transport
 from rdp_kit_client import folders as shared_folders
 from rdp_kit_client import cameras as camdev
 from rdp_kit_client import usb as usbdev
@@ -87,7 +87,7 @@ LOG_LEVELS = ["(default)", "OFF", "FATAL", "ERROR", "WARN", "INFO", "DEBUG", "TR
 # 2026-12-03: "tools do it")
 QUIET_LEVELS = ("WARN", "ERROR", "FATAL", "OFF")
 MEMORY_LOG_TAG = "com.freerdp.channels.astats.client"
-TRANSPORT_LOG_TAG = "com.freerdp.core.transport"  # "connected over QUIC" / "over TCP: QUIC got no answer"
+TRANSPORT_LOG_TAG = "com.freerdp.core.transport"  # "transport: asked <mode>, got <name>"
 KEPT_LOG_TAGS = (MEMORY_LOG_TAG, TRANSPORT_LOG_TAG)
 LOG_FILTERS = "/log-filters:"
 
@@ -169,7 +169,7 @@ FIELDS = {  # name -> default; everything a saved connection stores
     "decoding": HARDWARE_FIRST, "gpu": ANY_GPU, "hidpi": FOLLOW_OS, "hidpi_scale": "150",
     "hidpi_monitors": "", "stats": False, "clipboard": True, "sound": True,
     "microphone": False, "camera": False, "home_drive": False, "drive": "", "log_level": "(default)",
-    "udp": False, "quic": False, "extra": "", "proxy": "", "pre": "", "pre_async": False,
+    "transport": transport.DEFAULT, "extra": "", "proxy": "", "pre": "", "pre_async": False,
     "pre_cleanup": True, "pre_wait_kind": WAIT_PORT, "pre_wait": "", "pre_timeout": "", "post": "",
     "remember_password": True, "usb": "", "folders": "", "cameras": "",
     "server_screens": "", "server_windows": False,
@@ -319,30 +319,6 @@ CAMERA_SINCE = "20261128.2"  # the kit's first FreeRDP with the camera channel a
 # and the overlay has no server rows. A client that does not know the flag stops on it
 # ("Unexpected keyword", exit 23), so it goes only to a client whose help lists it.
 SERVER_STATS_ARG = "+astats"
-# RDP's UDP transport (MS-RDPEUDP), offered by Windows' own Remote Desktop, and by the kit's
-# Linux host after `rdp-kit-server install --udp`, on a direct connection. A client built with it (/buildconfig lists WITH_RDPEUDP=ON) switches to UDP when
-# the server offers it unless told /multitransport:tcp-only: FreeRDP's own default is UDP, the
-# kit's clients' (FreeRDP 20261129.3, WITH_RDPEUDP_DEFAULT=OFF) is TCP. So a client with UDP
-# gets udp when the box is ticked and tcp-only when it is not: TCP unless ticked, whoever built
-# the client. A client without UDP gets neither (its /multitransport takes no value), and the
-# box is shown disabled.
-# A ticked box also gets +auto-reconnect: the channels that moved onto UDP have no way back to
-# TCP ([MS-RDPEDYC] Soft-Sync), so when the UDP path dies the connection ends, and the client
-# comes back on TCP by itself; the desktop stays. -auto-reconnect in the extra arguments, which
-# come last, still turns it off.
-UDP_ARG, TCP_ONLY_ARG = "/multitransport:udp", "/multitransport:tcp-only"
-UDP_RECONNECT_ARG = "+auto-reconnect"
-UDP_BUILT = "WITH_RDPEUDP=ON"
-# RDP over QUIC, the kit's own transport (FreeRDP to FreeRDP only, our fork since 20261203.8):
-# offered by the kit's Linux host after `rdp-kit-server install --enable-quic` (UDP 3387), never
-# by Windows' own Remote Desktop. A client built with it (/buildconfig lists WITH_QUIC=ON) given
-# /quic tries QUIC first and falls back to TCP by itself when nothing answers; the session
-# manager starts the user's server on the first TCP connection, so that one may go over TCP.
-# Ticked: /quic (the default port); unticked: nothing, TCP as before (no tcp-only counterpart).
-# A client without QUIC gets no /quic, and the box is shown disabled. Independent of UDP:
-# FreeRDP declines RDP-UDP on a QUIC connection and applies it when it fell back to TCP.
-QUIC_ARG = "/quic"
-QUIC_BUILT = "WITH_QUIC=ON"
 CAMERA_POLL_MS = 3000  # the camera list, asked again while on screen (as the USB list)
 
 
@@ -372,65 +348,49 @@ def client_buildconfig(client: str) -> str | None:
     return text if "Build configuration:" in text else None
 
 
-def udp_line(built: bool) -> str:
-    """The line under the UDP box: its help, or why it is disabled (the product owner's words)."""
-    if built:
-        return tr("Can be smoother on Wi-Fi or long distances. It needs a direct connection, not SSH: "
-                  "the same network, or your own mesh. Windows' own Remote Desktop offers it, and so "
-                  "does our Linux server installed with --udp. If UDP drops, the client reconnects "
-                  "over TCP; your desktop stays as it was.")
-    return tr("This client was built without UDP, so it always uses TCP.")
+# what the line under Transport says for each mode (the same words as freerdp-web's)
+TRANSPORT_HELP = {
+    transport.AUTO: "QUIC first; when it gives no answer in 5 s, TCP, with UDP when the server "
+                    "offers it. Running says which one it got, and why.",
+    transport.QUIC: "QUIC only, never TCP: when QUIC can't connect, the connection ends and says "
+                    "why. Only our Linux server installed with --enable-quic offers it. It needs a "
+                    "direct connection, not SSH or a proxy.",
+    transport.TCP_UDP: "TCP with RDP's UDP channel, never QUIC: when the server offers no UDP, the "
+                       "connection ends and says why. Windows' own Remote Desktop offers it, and "
+                       "so does our Linux server installed with --udp. If UDP drops, the client "
+                       "reconnects.",
+    transport.TCP: "TCP only: no QUIC, no UDP. It works everywhere, also through SSH or a proxy.",
+}
 
 
-def built_with_udp(buildconfig: str | None) -> bool | None:
-    """Whether a /buildconfig lists UDP (WITH_RDPEUDP=ON); None when there is none."""
-    return None if buildconfig is None else UDP_BUILT in buildconfig.split()
+def transport_route_problem(v: dict) -> str | None:
+    """Why the chosen mode can't go the way this connection goes (SSH, a proxy), None when it
+    can. Needs no client: QUIC and RDP-UDP go to the server directly, never through either."""
+    mode, via = transport.of_saved(v), transport.through(v)
+    if mode not in (transport.QUIC, transport.TCP_UDP) or not via:
+        return None
+    label = tr(transport.LABELS[mode])
+    if via == "SSH":
+        return tr("{mode} needs a direct connection; this one goes through SSH. Choose Auto or "
+                  "TCP only.", mode=label)
+    return tr("{mode} needs a direct connection; this one goes through a proxy. Choose Auto or "
+              "TCP only.", mode=label)
 
 
-def quic_line(built: bool) -> str:
-    """The line under the QUIC box: its help, or why it is disabled."""
-    if built:
-        return tr("Can be faster on Wi-Fi or long distances. It needs a direct connection, not SSH: "
-                  "the same network, or your own mesh. Only our Linux server installed with "
-                  "--enable-quic offers it, not Windows' own Remote Desktop. When QUIC gets no "
-                  "answer (also the first time, while the server starts your session), the "
-                  "client connects over TCP by itself.")
-    return tr("This client was built without QUIC, so it connects over TCP.")
-
-
-def built_with_quic(buildconfig: str | None) -> bool | None:
-    """Whether a /buildconfig lists QUIC (WITH_QUIC=ON); None when there is none."""
-    return None if buildconfig is None else QUIC_BUILT in buildconfig.split()
-
-
-# a before command that runs ssh (the "Fill in: SSH tunnel" one, an ssh -L of your own)
-SSH_COMMAND = re.compile(r"(?:^|[\s;&|(/\\\"'])ssh(?:\.exe)?(?=\s|$|[\"'])", re.IGNORECASE)
-
-
-def quic_blocked(v: dict) -> str | None:
-    """Why this connection cannot take QUIC, None when it can: QUIC is UDP, which no SSH
-    tunnel carries, and FreeRDP never tries it through a proxy. The line under the box."""
-    if SSH_COMMAND.search(v.get("pre", "")):
-        return tr("QUIC needs a direct connection; this one goes through SSH.")
-    if v.get("proxy", "").strip():
-        return tr("QUIC needs a direct connection; this one goes through a proxy.")
-    return None
-
-
-# FreeRDP 20261203.8 and newer say how the connection went (libfreerdp/core/transport.c)
-QUIC_CONNECTED = re.compile(r"connected over QUIC \((UDP [^)]*)\)")
-QUIC_NO_ANSWER = re.compile(r"over TCP: QUIC got no answer at (\S+) in ([\d.]+) s")
-
-
-def transport_of(line: str) -> tuple[bool, str, str] | None:
-    """What a client log line says of the transport, as (QUIC, where, seconds): "connected
-    over QUIC (UDP 192.0.2.5:3387, BBRv3)" is (True, "UDP 192.0.2.5:3387, BBRv3", ""); "over
-    TCP: QUIC got no answer at 192.0.2.5:3387 in 5.0 s (…)" is (False, "192.0.2.5:3387",
-    "5.0"). None for any other line."""
-    if said := QUIC_CONNECTED.search(line):
-        return True, said[1], ""
-    if said := QUIC_NO_ANSWER.search(line):
-        return False, said[1], said[2]
+def transport_client_problem(mode: str, knows: bool, has_quic: bool | None,
+                             has_udp: bool | None) -> str | None:
+    """Why this client can't keep the mode, None when it can (or can't be told: then it is
+    tried, and the client itself refuses with words). knows: its /help names /transport."""
+    if not knows and mode != transport.AUTO:
+        return tr("This client is too old to keep the transport you choose (it has no "
+                  "/transport): with it only Auto connects, as the client itself chooses. Update "
+                  "the client, or choose Auto.")
+    if mode == transport.QUIC and has_quic is False:
+        return tr("This client was built without QUIC, so QUIC only can't connect. Choose "
+                  "another transport, or another client.")
+    if mode == transport.TCP_UDP and has_udp is False:
+        return tr("This client was built without UDP, so TCP + UDP can't connect. Choose "
+                  "another transport, or another client.")
     return None
 
 
@@ -1068,10 +1028,10 @@ def split_extra(text: str) -> list[str]:
 
 
 def build_args(v: dict, password: str, values: dict | None = None,
-               server_stats: bool = True, camera: bool = True, udp: bool = False,
+               server_stats: bool = True, camera: bool = True,
                usb: bool = True, usbip: list[str] | None = None,
                camera_pick: bool = True, screens: str | None = None,
-               quic: bool = False) -> list[str]:
+               transport_known: bool = True) -> list[str]:
     """Client arguments for the connection settings v, without the program name.
 
     values fills the placeholders in the proxy and the extra arguments. server_stats:
@@ -1082,11 +1042,9 @@ def build_args(v: dict, password: str, values: dict | None = None,
     usb: False for a client without USB (urbdrc), which then gets no /usb.
     usbip: the chosen devices usbipd-win shares (Windows, a client with the usbip backend):
     they go through it (/usb:sys:usbip) and the other chosen ones are not lent.
-    udp: True for a client built with UDP, which then gets /multitransport:udp and
-    +auto-reconnect when the box is ticked and /multitransport:tcp-only when it is not; any
-    other client gets none of them.
-    quic: True for a client built with QUIC, which then gets /quic when the box is ticked
-    (nothing when it is not: TCP); any other client never gets it.
+    transport_known: False for a client whose /help does not name /transport, which then gets
+    nothing about the transport (Connect lets only Auto through to it); any other client gets
+    exactly /transport:<the chosen mode> (transport.args).
     screens: what follows /server-screens: (App._screens_arg: the saved pick, checked against
     what the server told last time and what the client knows), None for none.
     """
@@ -1105,10 +1063,7 @@ def build_args(v: dict, password: str, values: dict | None = None,
     if v["proxy"].strip():
         args.append(f"/proxy:{expand(v['proxy'].strip(), values)}")
     args.append(f"/cert:{v['cert']}")
-    if udp:
-        args += [UDP_ARG, UDP_RECONNECT_ARG] if v["udp"] else [TCP_ONLY_ARG]
-    if quic and v["quic"]:
-        args.append(QUIC_ARG)
+    args += transport.args(v["transport"], transport_known)
     if v["fullscreen"]:
         args.append("/f")
     elif v["size"].strip():
@@ -1710,7 +1665,7 @@ class Session:
         self.wait_began = 0.0
         self.code: int | None = None  # the client's exit code
         self.decoding = ""  # the kind of video decoder it says it runs, once it says so
-        self.transport = ""  # QUIC, or TCP when QUIC was asked and got no answer (it says so)
+        self.transport = ""  # what it got, as the client says it (transport.said), shortened
         self.hidpi: dict[str, tuple[str, str]] = {}  # display id -> (mode, the rest), as said
         self.no_server_rows = False  # live stats, but the client has no +astats
         self.no_camera = False  # the camera ticked, but the client has no camera channel
@@ -2035,13 +1990,13 @@ class App(ttk.Frame):
         # the GPU list asks the client ahead, in the background, once Display shows
         self.tabs.bind("<<NotebookTabChanged>>", lambda _: self.tabs.select() == str(
             self.gpu_box.master.tab_page) and self._fill_gpus(background=True), add="+")
-        # and the UDP box its client's build, once Advanced shows
+        # and the Transport line its client's build, once Advanced shows
         self.tabs.bind("<<NotebookTabChanged>>", lambda _: self.tabs.select() == str(
-            self.udp_box.master.tab_page) and self._udp_state(background=True), add="+")
+            self.transport_box.master.tab_page) and self._transport_state(background=True), add="+")
         # and, once the window is built, on every platform: the client's build (/buildconfig,
-        # on another thread); the preview's camera and /usb, the UDP box and the USB list follow
+        # on another thread); the preview's camera and /usb, the Transport line and the USB list follow
         # its answer (the USB section's refresh asks it too)
-        self.after_idle(lambda: self.winfo_exists() and self._udp_state(background=True))
+        self.after_idle(lambda: self.winfo_exists() and self._transport_state(background=True))
         row = ttk.Frame(form)
         row.pack(fill="x", pady=(4, 0))
         self.reset_button = ttk.Button(row, text=tr("Reset"), width=-6, command=self._reset)
@@ -2085,8 +2040,8 @@ class App(ttk.Frame):
         # the camera ticked, but the client cannot share one: said here, not left silent
         self.camera_note = ttk.Label(left, text="", wraplength=200, justify="left")
         self.camera_note.pack(anchor="w", fill="x")
-        # QUIC asked: whether the newest session that said so got it, or TCP and why (never a
-        # silent fallback)
+        # what the newest session that said so got for the transport asked, or why it could
+        # not keep it (never a silent fallback)
         self.transport_note = ttk.Label(left, text="", wraplength=200, justify="left")
         self.transport_note.pack(anchor="w", fill="x")
         self.transport_session = None
@@ -2199,12 +2154,17 @@ class App(ttk.Frame):
         box.grid(row=row, column=0, columnspan=2, sticky="w", pady=2)
         self.marks.append((box, {key}))
 
-    def _choices(self, parent, key: str, choices: list[str], **options) -> ttk.Combobox:
+    def _choices(self, parent, key: str, choices: list[str], labels: dict | None = None,
+                 **options) -> ttk.Combobox:
         """A list that shows its choices in the window's language, while the form keeps
         them in English, as they are saved and compared. Anything else, a client's
-        path say, shows as it is. The two variables follow each other."""
-        var, shown = self.vars[key], tk.StringVar()
-        names = {c: tr(c) for c in choices if c in SHOWN_CHOICES}
+        path say, shows as it is. labels: what to show for a choice in place of itself
+        (Transport keeps "tcp+udp" and shows "TCP + UDP"). The two variables follow each
+        other."""
+        # the shown text in this window's own Tcl (a bare StringVar takes the first window's)
+        var, shown = self.vars[key], tk.StringVar(parent)
+        labels = labels or {}
+        names = {c: tr(labels.get(c, c)) for c in choices if c in SHOWN_CHOICES or c in labels}
         back = {name: c for c, name in names.items()}
 
         def show(*_):
@@ -2869,7 +2829,7 @@ class App(ttk.Frame):
         self._usb_show()
         # whether the client has USB: its /buildconfig, asked on another thread (as for UDP)
         # once the window is built; its answer greys the list out or not
-        self.after_idle(lambda: self.winfo_exists() and self._udp_state(background=True))
+        self.after_idle(lambda: self.winfo_exists() and self._transport_state(background=True))
 
     def _usbipd_refresh(self):
         """Windows: what usbipd-win says of each device (shared, in use, not shared), when it is
@@ -3171,7 +3131,7 @@ class App(ttk.Frame):
             if client not in self.camera_lists:  # "Looking for cameras…" the first time only
                 self._camera_show()
         # whether the client has the camera channel: its /buildconfig, as for UDP and USB
-        self.after_idle(lambda: self.winfo_exists() and self._udp_state(background=True))
+        self.after_idle(lambda: self.winfo_exists() and self._transport_state(background=True))
 
     def _camera_pick(self, client: str) -> bool | None:
         """Whether the client can choose cameras (device:<id>): it listed them, or its /help
@@ -3256,32 +3216,26 @@ class App(ttk.Frame):
         self._row(f, 1, tr("Extra arguments"), ttk.Entry(f, textvariable=self.vars["extra"]), "extra")
         ttk.Label(f, text=tr("e.g.  {example}", example="/scale:140 +auto-reconnect /kbd:layout:0x409"),
                   foreground="gray").grid(row=2, column=1, sticky="w")
-        # UDP, off by default: disabled for a client built without it (_udp_state)
-        self.udp_box = ttk.Checkbutton(f, text=tr("Use UDP when the server offers it"),
-                                       variable=self.vars["udp"])
-        self.udp_box.grid(row=3, column=0, columnspan=2, sticky="w", pady=(8, 2))
-        self.marks.append((self.udp_box, {"udp"}))
-        self.udp_note = ttk.Label(f, text=udp_line(True), foreground="gray", wraplength=420,
-                                  justify="left")
-        self.udp_note.grid(row=4, column=1, sticky="w")
-        # QUIC, off by default: disabled for a client built without it (_udp_state, as UDP)
-        self.quic_box = ttk.Checkbutton(f, text=tr("Use QUIC when the server offers it"),
-                                        variable=self.vars["quic"])
-        self.quic_box.grid(row=5, column=0, columnspan=2, sticky="w", pady=(8, 2))
-        self.marks.append((self.quic_box, {"quic"}))
-        self.quic_note = ttk.Label(f, text=quic_line(True), foreground="gray", wraplength=420,
-                                   justify="left")
-        self.quic_note.grid(row=6, column=1, sticky="w")
-        # an SSH tunnel or a proxy in Before/after: no QUIC through it (quic_blocked)
-        for key in ("pre", "proxy"):
-            self.vars[key].trace_add("write", lambda *_: self._udp_state())
+        # how to reach the server: one choice (_transport_state says what this client and this
+        # connection can keep)
+        self.transport_box = self._choices(f, "transport", list(transport.MODES),
+                                           state="readonly", labels=transport.LABELS)
+        self._row(f, 3, tr("Transport"), self.transport_box, "transport")
+        self.transport_line = ttk.Label(f, text="", foreground="gray", wraplength=420,
+                                        justify="left")
+        self.transport_line.grid(row=4, column=1, sticky="w")
+        # the mode, an SSH tunnel or a proxy in Before/after change what it can keep
+        for key in ("transport", "pre", "proxy"):
+            self.vars[key].trace_add("write", lambda *_: self._transport_state())
+        self._transport_state()
         return f
 
-    def _udp_state(self, background: bool = False):
-        """The UDP and QUIC boxes for the chosen client: each disabled, with a line that says
-        why, when its /buildconfig lists no UDP (no QUIC); enabled with the help line otherwise
-        (also while its build is unknown). In the background (Advanced shown) a client not
-        asked yet is asked on another thread, and the boxes follow its answer."""
+    def _transport_state(self, background: bool = False):
+        """The line under Transport for the chosen client and connection: the mode's help, or,
+        in red, why it can't be kept (Connect then refuses with the same words): a client
+        too old for /transport, one built without QUIC (UDP) for QUIC only (TCP + UDP), SSH or
+        a proxy on the way. In the background (Advanced shown) a client whose build is not
+        known yet is asked on another thread, and the line follows its answer."""
         client = self._resolve_client(self.vars["client"].get())
         if client and client not in self.buildconfigs and background \
                 and client not in self.asking_builds:
@@ -3298,19 +3252,22 @@ class App(ttk.Frame):
                 if result[0] is not None:
                     self.buildconfigs[client] = result[0]
                 if self.winfo_exists():
-                    self._udp_state()
+                    self._transport_state()
                     self._usb_show()  # greyed out when the client has no USB
                     self._camera_show()  # and when it has no camera channel
-                    self._refresh_preview()  # tcp-only or udp, now that the build is known
+                    self._refresh_preview()  # the camera and /usb, now that the build is known
 
             wait()
-        without = client is not None and self._has_udp(client) is False
-        self.udp_box.configure(state="disabled" if without else "normal")
-        self.udp_note.configure(text=udp_line(not without))
-        without = client is not None and self._has_quic(client) is False
-        blocked = None if without else quic_blocked(self._form())
-        self.quic_box.configure(state="disabled" if without or blocked else "normal")
-        self.quic_note.configure(text=blocked or quic_line(not without))
+        if not hasattr(self, "transport_line"):
+            return  # called while the window is built, before the Advanced tab
+        v = self._form()
+        mode = transport.of_saved(v)
+        problem = transport_route_problem(v)
+        if client and not problem:
+            problem = transport_client_problem(mode, self._knows(client, transport.ARG),
+                                               self._has_quic(client), self._has_udp(client))
+        self.transport_line.configure(text=problem or tr(TRANSPORT_HELP[mode]),
+                                      foreground="red" if problem else "gray")
 
     def _hooks_tab(self, parent):
         f = self._grid(parent)
@@ -3397,9 +3354,10 @@ class App(ttk.Frame):
         if asked["client"] and asked["help"] is not None:
             self.helps[asked["client"]] = asked["help"]
             self._camera_show()
+            self._transport_state()  # a client too old for /transport says so
         if asked["client"] and asked.get("buildconfig") is not None:
             self.buildconfigs[asked["client"]] = asked["buildconfig"]
-            self._udp_state()
+            self._transport_state()
             self._usb_show()
             self._camera_show()
 
@@ -3432,15 +3390,14 @@ class App(ttk.Frame):
                                 getattr(self, "usb_devices", [])) or None
 
     def _has_udp(self, client: str) -> bool | None:
-        """Whether the client was built with UDP, by its /buildconfig; None when that could
-        not be read (it then gets no /multitransport at all: a client without UDP refuses a
-        value there)."""
-        return built_with_udp(self.buildconfigs.get(client))
+        """Whether the client was built with UDP (RDP-UDP), by its /buildconfig; None when that
+        could not be read (TCP + UDP is then tried: the client refuses it with words)."""
+        return transport.built(self.buildconfigs.get(client), transport.UDP_BUILT)
 
     def _has_quic(self, client: str) -> bool | None:
         """Whether the client was built with QUIC, by its /buildconfig; None when that could
-        not be read (it then gets no /quic: a client without QUIC stops on it)."""
-        return built_with_quic(self.buildconfigs.get(client))
+        not be read (QUIC only is then tried: the client refuses it with words)."""
+        return transport.built(self.buildconfigs.get(client), transport.QUIC_BUILT)
 
     def _command_text(self) -> str:
         v = self._form()
@@ -3451,12 +3408,11 @@ class App(ttk.Frame):
             args = build_args(v, HIDDEN if self.password.get() else "",
                               server_stats=self._knows(client, SERVER_STATS_ARG),
                               camera=self._has_camera(client) is True,
-                              udp=self._has_udp(client) is True,
                               usb=self._has_usb(client) is True,
                               usbip=self._usbip_ids(v, client),
                               camera_pick=self._camera_pick(client) is True,
                               screens=self._screens_arg(self._memory_name(), v, client),
-                              quic=self._has_quic(client) is True and not quic_blocked(v))
+                              transport_known=self._knows(client, transport.ARG))
         except ValueError as e:  # unbalanced quotes in the extra arguments
             return tr("error in extra arguments: {error}", error=e)
         return join_command([client, *args])
@@ -3549,6 +3505,12 @@ class App(ttk.Frame):
                                          "tick at least one, or choose Default order.",
                                          name=name))
             return False
+        # also before the client: QUIC only or TCP + UDP through SSH or a proxy can't connect,
+        # whatever client is installed (never sent another way instead)
+        if problem := transport_route_problem(v):
+            messagebox.showerror(NAME, tr("{name}: it did not connect: {why}", name=name,
+                                         why=problem))
+            return False
         if asked is None:
             asked = gather(*self._gather_args(v))
         self._take(asked)
@@ -3611,18 +3573,16 @@ class App(ttk.Frame):
         elif usbdev.parse_ids(v["usb"]) and self._has_usb(client) is False:
             self._log(f"{name}: {client} was built without USB; connecting without the USB "
                       "devices")
-        if v["udp"] and self._has_udp(client) is None:
-            self._log(f"{name}: could not tell whether {client} has UDP (no answer to "
-                      "/buildconfig); connecting without /multitransport")
-        elif v["udp"] and self._has_udp(client) is False:
-            self._log(f"{name}: {client} was built without UDP; connecting over TCP")
-        if v["quic"] and self._has_quic(client) is None:
-            self._log(f"{name}: could not tell whether {client} has QUIC (no answer to "
-                      "/buildconfig); connecting without /quic")
-        elif v["quic"] and self._has_quic(client) is False:
-            self._log(f"{name}: {client} was built without QUIC; connecting over TCP")
-        elif v["quic"] and (blocked := quic_blocked(v)):
-            self._log(f"{name}: {blocked} Connecting over TCP")
+        knows_transport = self._knows(client, transport.ARG)
+        if problem := transport_client_problem(v["transport"], knows_transport,
+                                               self._has_quic(client), self._has_udp(client)):
+            messagebox.showerror(NAME, tr("{name}: it did not connect: {why}", name=name,
+                                         why=problem))
+            return False
+        if not knows_transport:
+            # only Auto gets here: the client's own choice, said
+            self._log(f"{name}: {client} has no {transport.ARG}<mode> (a client from before "
+                      "it); connecting as the client itself chooses")
         if v["stats"] and not self._knows(client, SERVER_STATS_ARG):
             # the overlay without the server's rows: the client would stop on the argument
             self._log(f"{name}: {client} has no {SERVER_STATS_ARG} (FreeRDP 20261121.5 and "
@@ -3698,14 +3658,13 @@ class App(ttk.Frame):
             server_stats = self._knows(client, SERVER_STATS_ARG)
             has_camera = self._has_camera(client)
             camera = has_camera is True
-            udp = self._has_udp(client) is True
-            quic = self._has_quic(client) is True and not quic_blocked(v)
+            known = self._knows(client, transport.ARG)
             usb = self._has_usb(client) is True
             usbip = self._usbip_ids(v, client)
             pick = self._camera_pick(client) is True
             screens = self._screens_arg(name, v, client, log=True)
-            args = build_args(v, password or "", values, server_stats, camera, udp, usb, usbip,
-                              camera_pick=pick, screens=screens, quic=quic)
+            args = build_args(v, password or "", values, server_stats, camera, usb, usbip,
+                              camera_pick=pick, screens=screens, transport_known=known)
         except ValueError as e:
             messagebox.showerror(NAME, tr("{name}: extra arguments: {error}", name=name, error=e))
             return False
@@ -3713,8 +3672,8 @@ class App(ttk.Frame):
             messagebox.showerror(NAME, tr("{name}: values must not contain line breaks.", name=name))
             return False
 
-        shown = build_args(v, HIDDEN if password else "", values, server_stats, camera, udp, usb,
-                           usbip, camera_pick=pick, screens=screens, quic=quic)
+        shown = build_args(v, HIDDEN if password else "", values, server_stats, camera, usb,
+                           usbip, camera_pick=pick, screens=screens, transport_known=known)
         notes = [f"started: {join_command([client, *shown])}"]
         named = shared_folders.drive_args(
             shared_folders.with_legacy(shared_folders.parse(v["folders"]), v["drive"]))[1]
@@ -3852,8 +3811,8 @@ class App(ttk.Frame):
                         self._show_decoder(session, *decoder)
                     if (hidpi := hidpi_of(line)) and session in self.sessions:
                         self._show_hidpi(session, *hidpi)
-                    if (transport := transport_of(line)) and session in self.sessions:
-                        self._show_transport(session, *transport)
+                    if (got := transport.said(line)) and session in self.sessions:
+                        self._show_transport(session, *got)
                     if said := srvmem.read_line(line):
                         self._remember(session, *said)
                 elif session in self.sessions:
@@ -3896,19 +3855,18 @@ class App(ttk.Frame):
             if hardware else
             tr("{session}: software decoding ({decoder})", session=session.label, decoder=name))
 
-    def _show_transport(self, session: Session, quic: bool, where: str, seconds: str):
-        """QUIC or TCP beside the session in Running, and the whole of it under the list: the
-        user asked for QUIC, so a fallback to TCP is said, with why."""
-        session.transport = "QUIC" if quic else tr("TCP (no QUIC answer)")
+    def _show_transport(self, session: Session, asked: str, what: str, refused: bool):
+        """What the client got for the mode asked, beside the session in Running (its short
+        name), and the whole of it under the list, as FreeRDP names it: the mode last in its
+        own brackets, "(forced)", "(auto)" or "(auto: why)". A mode that could not be kept is
+        said with the client's reason (its error dialog shows the same)."""
+        session.transport = tr("refused") if refused else transport.short(what)
         self._relabel(session)
         self.transport_session = session
         self.transport_note.configure(text=tr(
-            "{session}: connected over QUIC ({detail})", session=session.label, detail=where)
-            if quic else tr(
-            "{session}: over TCP: QUIC got no answer at {where} in {seconds} s. If this was the "
-            "first connection since the server started, the next one can use QUIC; otherwise the "
-            "server doesn't offer QUIC here (its doctor shows it).",
-            session=session.label, where=where, seconds=seconds))
+            "{session}: {mode} could not be kept: {why}", session=session.label,
+            mode=tr(transport.LABELS.get(asked, asked)), why=what)
+            if refused else tr("{session}: transport {name}", session=session.label, name=what))
 
     def _show_hidpi(self, session: Session, display: str, mode: str, rest: str):
         """The live view of HiDPI: each monitor's mode beside the session in Running (one
@@ -3967,6 +3925,10 @@ class App(ttk.Frame):
         except (OSError, ValueError):
             return {}
         for name, v in data.items():
+            # the two ticks of earlier versions become one Transport (saved at the next Save)
+            v["transport"] = transport.of_saved(v)
+            v.pop("udp", None)
+            v.pop("quic", None)
             client = v.get("client", "")
             v["client"] = saved_client(client)
             if v["client"] != client and is_bundled(client) and not is_ours(client):

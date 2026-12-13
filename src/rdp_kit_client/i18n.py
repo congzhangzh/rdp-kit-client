@@ -405,26 +405,42 @@ TEXTS = {
         "This folder can't be shared: its name or path contains a double quote (\"). Rename it, or pick another folder.": "这个文件夹无法共享：它的名字或路径里有双引号（\"）。请改名，或选择其他文件夹。",
         # Advanced
         "Log level": "日志级别",
-        "Use UDP when the server offers it": "服务器支持时使用 UDP",
-        "Can be smoother on Wi-Fi or long distances. It needs a direct connection, not SSH: the same network, or your own mesh. Windows' own Remote Desktop offers it, and so does our Linux server installed with --udp. If UDP drops, the client reconnects over TCP; your desktop stays as it was.":
-            "在 Wi-Fi 或远距离连接时可能更流畅。它需要直接连接，不能经过 SSH：同一个网络，或者你自己的网状网络。Windows 自带的远程桌面提供它，用 --udp 安装的我们的 Linux 服务器也提供。如果 UDP 断了，客户端会改用 TCP 重新连接，你的桌面保持原样。",
-        "This client was built without UDP, so it always uses TCP.":
-            "这个客户端构建时没有包含 UDP，所以始终使用 TCP。",
-        "Use QUIC when the server offers it": "服务器支持时使用 QUIC",
-        "Can be faster on Wi-Fi or long distances. It needs a direct connection, not SSH: the same network, or your own mesh. Only our Linux server installed with --enable-quic offers it, not Windows' own Remote Desktop. When QUIC gets no answer (also the first time, while the server starts your session), the client connects over TCP by itself.":
-            "在 Wi-Fi 或远距离连接时可能更快。它需要直接连接，不能经过 SSH：同一个网络，或者你自己的网状网络。只有用 --enable-quic 安装的我们的 Linux 服务器提供它，Windows 自带的远程桌面不提供。如果 QUIC 没有回应（第一次连接、服务器还在启动你的会话时也是如此），客户端会自动改用 TCP 连接。",
-        "This client was built without QUIC, so it connects over TCP.":
-            "这个客户端构建时没有包含 QUIC，所以使用 TCP 连接。",
-        "QUIC needs a direct connection; this one goes through SSH.":
-            "QUIC 需要直接连接；这个连接经过 SSH。",
-        "QUIC needs a direct connection; this one goes through a proxy.":
-            "QUIC 需要直接连接；这个连接经过代理。",
-        "TCP (no QUIC answer)":
-            "TCP（QUIC 无回应）",
-        "{session}: connected over QUIC ({detail})":
-            "{session}：已通过 QUIC 连接（{detail}）",
-        "{session}: over TCP: QUIC got no answer at {where} in {seconds} s. If this was the first connection since the server started, the next one can use QUIC; otherwise the server doesn't offer QUIC here (its doctor shows it).":
-            "{session}：使用 TCP：QUIC 在 {where} 上 {seconds} 秒内没有回应。如果这是服务器启动后的第一次连接，下一次就能用 QUIC；否则这里的服务器不提供 QUIC（它的 doctor 会显示）。",
+        "Transport":
+            "传输方式",
+        "Auto":
+            "自动",
+        "QUIC only":
+            "仅 QUIC",
+        "TCP + UDP":
+            "TCP + UDP",
+        "TCP only":
+            "仅 TCP",
+        "QUIC first; when it gives no answer in 5 s, TCP, with UDP when the server offers it. Running says which one it got, and why.":
+            "先用 QUIC；5 秒内没有回应时改用 TCP，服务器提供 UDP 时一并使用。运行列表会显示用的是哪一种，以及原因。",
+        "QUIC only, never TCP: when QUIC can't connect, the connection ends and says why. Only our Linux server installed with --enable-quic offers it. It needs a direct connection, not SSH or a proxy.":
+            "只用 QUIC，绝不用 TCP：QUIC 连不上时，连接结束并说明原因。只有用 --enable-quic 安装的我们的 Linux 服务器提供它。它需要直接连接，不能经过 SSH 或代理。",
+        "TCP with RDP's UDP channel, never QUIC: when the server offers no UDP, the connection ends and says why. Windows' own Remote Desktop offers it, and so does our Linux server installed with --udp. If UDP drops, the client reconnects.":
+            "TCP 加上 RDP 的 UDP 通道，绝不用 QUIC：服务器不提供 UDP 时，连接结束并说明原因。Windows 自带的远程桌面提供它，用 --udp 安装的我们的 Linux 服务器也提供。UDP 断了时，客户端会重新连接。",
+        "TCP only: no QUIC, no UDP. It works everywhere, also through SSH or a proxy.":
+            "只用 TCP：不用 QUIC，也不用 UDP。在任何地方都能用，经过 SSH 或代理也可以。",
+        "{mode} needs a direct connection; this one goes through SSH. Choose Auto or TCP only.":
+            "{mode} 需要直接连接；这个连接经过 SSH。请选择“自动”或“仅 TCP”。",
+        "{mode} needs a direct connection; this one goes through a proxy. Choose Auto or TCP only.":
+            "{mode} 需要直接连接；这个连接经过代理。请选择“自动”或“仅 TCP”。",
+        "This client is too old to keep the transport you choose (it has no /transport): with it only Auto connects, as the client itself chooses. Update the client, or choose Auto.":
+            "这个客户端太旧，无法保持你选择的传输方式（它没有 /transport）：用它只能以“自动”连接，由客户端自己选择。请更新客户端，或选择“自动”。",
+        "This client was built without QUIC, so QUIC only can't connect. Choose another transport, or another client.":
+            "这个客户端构建时没有包含 QUIC，所以“仅 QUIC”无法连接。请选择其他传输方式，或其他客户端。",
+        "This client was built without UDP, so TCP + UDP can't connect. Choose another transport, or another client.":
+            "这个客户端构建时没有包含 UDP，所以“TCP + UDP”无法连接。请选择其他传输方式，或其他客户端。",
+        "{name}: it did not connect: {why}":
+            "{name}：没有连接：{why}",
+        "refused":
+            "被拒绝",
+        "{session}: {mode} could not be kept: {why}":
+            "{session}：无法保持 {mode}：{why}",
+        "{session}: transport {name}":
+            "{session}：传输 {name}",
         "Extra arguments": "额外参数",
         "e.g.  {example}": "例如  {example}",
         # Before / after
@@ -804,26 +820,42 @@ TEXTS = {
         "This folder isn't there any more; it won't be shared.": "このフォルダーはもうありません。共有されません。",
         "This folder can't be shared: its name or path contains a double quote (\"). Rename it, or pick another folder.": "このフォルダーは共有できません。名前かパスに二重引用符(\")が含まれています。名前を変えるか、別のフォルダーを選んでください。",
         "Log level": "ログレベル",
-        "Use UDP when the server offers it": "サーバーが対応していればUDPを使う",
-        "Can be smoother on Wi-Fi or long distances. It needs a direct connection, not SSH: the same network, or your own mesh. Windows' own Remote Desktop offers it, and so does our Linux server installed with --udp. If UDP drops, the client reconnects over TCP; your desktop stays as it was.":
-            "Wi-Fiや遠距離の接続で、より滑らかになることがあります。SSH経由ではなく、直接の接続が必要です(同じネットワーク、または自分のメッシュ)。対応しているのは、Windows自身のリモートデスクトップと、--udp付きでインストールした私たちのLinuxサーバーです。UDPが切れると、クライアントはTCPで再接続し、デスクトップはそのまま残ります。",
-        "This client was built without UDP, so it always uses TCP.":
-            "このクライアントはUDPなしでビルドされているため、常にTCPを使います。",
-        "Use QUIC when the server offers it": "サーバーが対応していればQUICを使う",
-        "Can be faster on Wi-Fi or long distances. It needs a direct connection, not SSH: the same network, or your own mesh. Only our Linux server installed with --enable-quic offers it, not Windows' own Remote Desktop. When QUIC gets no answer (also the first time, while the server starts your session), the client connects over TCP by itself.":
-            "Wi-Fiや遠距離の接続で、より速くなることがあります。SSH経由ではなく、直接の接続が必要です(同じネットワーク、または自分のメッシュ)。対応しているのは、--enable-quic付きでインストールした私たちのLinuxサーバーだけで、Windows自身のリモートデスクトップは対応していません。QUICで応答がないとき(サーバーがセッションを起動している最初の接続も同じです)、クライアントは自動的にTCPで接続します。",
-        "This client was built without QUIC, so it connects over TCP.":
-            "このクライアントはQUICなしでビルドされているため、TCPで接続します。",
-        "QUIC needs a direct connection; this one goes through SSH.":
-            "QUICには直接の接続が必要です。この接続はSSHを経由します。",
-        "QUIC needs a direct connection; this one goes through a proxy.":
-            "QUICには直接の接続が必要です。この接続はプロキシを経由します。",
-        "TCP (no QUIC answer)":
-            "TCP(QUICの応答なし)",
-        "{session}: connected over QUIC ({detail})":
-            "{session}: QUICで接続しました({detail})",
-        "{session}: over TCP: QUIC got no answer at {where} in {seconds} s. If this was the first connection since the server started, the next one can use QUIC; otherwise the server doesn't offer QUIC here (its doctor shows it).":
-            "{session}: TCPで接続: {where} のQUICは {seconds} 秒以内に応答しませんでした。サーバーの起動後最初の接続なら、次の接続からQUICを使えます。そうでなければ、ここのサーバーはQUICを提供していません(doctorで確認できます)。",
+        "Transport":
+            "転送方式",
+        "Auto":
+            "自動",
+        "QUIC only":
+            "QUICのみ",
+        "TCP + UDP":
+            "TCP + UDP",
+        "TCP only":
+            "TCPのみ",
+        "QUIC first; when it gives no answer in 5 s, TCP, with UDP when the server offers it. Running says which one it got, and why.":
+            "まずQUICを使い、5秒以内に応答がなければTCPにします(サーバーが対応していればUDPも)。どれを使ったか、その理由は実行中の一覧に表示されます。",
+        "QUIC only, never TCP: when QUIC can't connect, the connection ends and says why. Only our Linux server installed with --enable-quic offers it. It needs a direct connection, not SSH or a proxy.":
+            "QUICのみで、TCPは使いません。QUICで接続できないときは、理由を示して接続を終えます。対応しているのは、--enable-quic付きでインストールした私たちのLinuxサーバーだけです。SSHやプロキシ経由ではなく、直接の接続が必要です。",
+        "TCP with RDP's UDP channel, never QUIC: when the server offers no UDP, the connection ends and says why. Windows' own Remote Desktop offers it, and so does our Linux server installed with --udp. If UDP drops, the client reconnects.":
+            "TCPとRDPのUDPチャネルを使い、QUICは使いません。サーバーがUDPに対応していないときは、理由を示して接続を終えます。対応しているのは、Windows自身のリモートデスクトップと、--udp付きでインストールした私たちのLinuxサーバーです。UDPが切れると、クライアントは再接続します。",
+        "TCP only: no QUIC, no UDP. It works everywhere, also through SSH or a proxy.":
+            "TCPのみで、QUICもUDPも使いません。どこでも使え、SSHやプロキシ経由でも使えます。",
+        "{mode} needs a direct connection; this one goes through SSH. Choose Auto or TCP only.":
+            "{mode}には直接の接続が必要です。この接続はSSHを経由します。「自動」か「TCPのみ」を選んでください。",
+        "{mode} needs a direct connection; this one goes through a proxy. Choose Auto or TCP only.":
+            "{mode}には直接の接続が必要です。この接続はプロキシを経由します。「自動」か「TCPのみ」を選んでください。",
+        "This client is too old to keep the transport you choose (it has no /transport): with it only Auto connects, as the client itself chooses. Update the client, or choose Auto.":
+            "このクライアントは古いため、選んだ転送方式を守れません(/transportがありません)。このクライアントでは「自動」だけが接続でき、クライアント自身が選びます。クライアントを更新するか、「自動」を選んでください。",
+        "This client was built without QUIC, so QUIC only can't connect. Choose another transport, or another client.":
+            "このクライアントはQUICなしでビルドされているため、「QUICのみ」では接続できません。別の転送方式か、別のクライアントを選んでください。",
+        "This client was built without UDP, so TCP + UDP can't connect. Choose another transport, or another client.":
+            "このクライアントはUDPなしでビルドされているため、「TCP + UDP」では接続できません。別の転送方式か、別のクライアントを選んでください。",
+        "{name}: it did not connect: {why}":
+            "{name}: 接続しませんでした: {why}",
+        "refused":
+            "拒否",
+        "{session}: {mode} could not be kept: {why}":
+            "{session}: {mode}を守れませんでした: {why}",
+        "{session}: transport {name}":
+            "{session}: 転送 {name}",
         "Extra arguments": "追加の引数",
         "e.g.  {example}": "例:  {example}",
         "Before connecting": "接続前に実行",
@@ -1202,26 +1234,42 @@ TEXTS = {
         "This folder isn't there any more; it won't be shared.": "Ce dossier n'existe plus ; il ne sera pas partagé.",
         "This folder can't be shared: its name or path contains a double quote (\"). Rename it, or pick another folder.": "Ce dossier ne peut pas être partagé : son nom ou son chemin contient un guillemet droit (\"). Renommez-le ou choisissez un autre dossier.",
         "Log level": "Niveau de journal",
-        "Use UDP when the server offers it": "Utiliser l'UDP si le serveur le propose",
-        "Can be smoother on Wi-Fi or long distances. It needs a direct connection, not SSH: the same network, or your own mesh. Windows' own Remote Desktop offers it, and so does our Linux server installed with --udp. If UDP drops, the client reconnects over TCP; your desktop stays as it was.":
-            "Peut être plus fluide en Wi-Fi ou sur de longues distances. Il faut une connexion directe, pas SSH : le même réseau, ou votre propre maillage. Le Bureau à distance de Windows le propose, ainsi que notre serveur Linux installé avec --udp. Si l'UDP tombe, le client se reconnecte en TCP ; votre bureau reste tel quel.",
-        "This client was built without UDP, so it always uses TCP.":
-            "Ce client a été compilé sans UDP : il utilise toujours le TCP.",
-        "Use QUIC when the server offers it": "Utiliser QUIC si le serveur le propose",
-        "Can be faster on Wi-Fi or long distances. It needs a direct connection, not SSH: the same network, or your own mesh. Only our Linux server installed with --enable-quic offers it, not Windows' own Remote Desktop. When QUIC gets no answer (also the first time, while the server starts your session), the client connects over TCP by itself.":
-            "Peut être plus rapide en Wi-Fi ou sur de longues distances. Il faut une connexion directe, pas SSH : le même réseau, ou votre propre maillage. Seul notre serveur Linux installé avec --enable-quic le propose, pas le Bureau à distance de Windows. Si QUIC ne répond pas (y compris la première fois, pendant que le serveur démarre votre session), le client se connecte en TCP de lui-même.",
-        "This client was built without QUIC, so it connects over TCP.":
-            "Ce client a été compilé sans QUIC : il se connecte en TCP.",
-        "QUIC needs a direct connection; this one goes through SSH.":
-            "QUIC demande une connexion directe ; celle-ci passe par SSH.",
-        "QUIC needs a direct connection; this one goes through a proxy.":
-            "QUIC demande une connexion directe ; celle-ci passe par un proxy.",
-        "TCP (no QUIC answer)":
-            "TCP (pas de réponse QUIC)",
-        "{session}: connected over QUIC ({detail})":
-            "{session} : connecté en QUIC ({detail})",
-        "{session}: over TCP: QUIC got no answer at {where} in {seconds} s. If this was the first connection since the server started, the next one can use QUIC; otherwise the server doesn't offer QUIC here (its doctor shows it).":
-            "{session} : en TCP : QUIC n’a pas eu de réponse sur {where} en {seconds} s. Si c’était la première connexion depuis le démarrage du serveur, la suivante peut utiliser QUIC ; sinon, le serveur n’offre pas QUIC ici (son doctor le montre).",
+        "Transport":
+            "Transport",
+        "Auto":
+            "Auto",
+        "QUIC only":
+            "QUIC seulement",
+        "TCP + UDP":
+            "TCP + UDP",
+        "TCP only":
+            "TCP seulement",
+        "QUIC first; when it gives no answer in 5 s, TCP, with UDP when the server offers it. Running says which one it got, and why.":
+            "QUIC d'abord ; sans réponse en 5 s, le TCP, avec l'UDP si le serveur le propose. La liste des sessions dit lequel a été pris, et pourquoi.",
+        "QUIC only, never TCP: when QUIC can't connect, the connection ends and says why. Only our Linux server installed with --enable-quic offers it. It needs a direct connection, not SSH or a proxy.":
+            "QUIC seulement, jamais le TCP : si QUIC ne peut pas se connecter, la connexion s'arrête et dit pourquoi. Seul notre serveur Linux installé avec --enable-quic le propose. Il faut une connexion directe, ni SSH ni proxy.",
+        "TCP with RDP's UDP channel, never QUIC: when the server offers no UDP, the connection ends and says why. Windows' own Remote Desktop offers it, and so does our Linux server installed with --udp. If UDP drops, the client reconnects.":
+            "Le TCP avec le canal UDP de RDP, jamais QUIC : si le serveur ne propose pas l'UDP, la connexion s'arrête et dit pourquoi. Le Bureau à distance de Windows le propose, ainsi que notre serveur Linux installé avec --udp. Si l'UDP tombe, le client se reconnecte.",
+        "TCP only: no QUIC, no UDP. It works everywhere, also through SSH or a proxy.":
+            "Le TCP seulement : ni QUIC, ni UDP. Il marche partout, aussi par SSH ou par un proxy.",
+        "{mode} needs a direct connection; this one goes through SSH. Choose Auto or TCP only.":
+            "{mode} demande une connexion directe ; celle-ci passe par SSH. Choisissez Auto ou TCP seulement.",
+        "{mode} needs a direct connection; this one goes through a proxy. Choose Auto or TCP only.":
+            "{mode} demande une connexion directe ; celle-ci passe par un proxy. Choisissez Auto ou TCP seulement.",
+        "This client is too old to keep the transport you choose (it has no /transport): with it only Auto connects, as the client itself chooses. Update the client, or choose Auto.":
+            "Ce client est trop ancien pour garder le transport choisi (il n'a pas /transport) : avec lui, seul Auto se connecte, comme le client le choisit. Mettez le client à jour, ou choisissez Auto.",
+        "This client was built without QUIC, so QUIC only can't connect. Choose another transport, or another client.":
+            "Ce client a été compilé sans QUIC : QUIC seulement ne peut pas se connecter. Choisissez un autre transport, ou un autre client.",
+        "This client was built without UDP, so TCP + UDP can't connect. Choose another transport, or another client.":
+            "Ce client a été compilé sans UDP : TCP + UDP ne peut pas se connecter. Choisissez un autre transport, ou un autre client.",
+        "{name}: it did not connect: {why}":
+            "{name} : pas de connexion : {why}",
+        "refused":
+            "refusé",
+        "{session}: {mode} could not be kept: {why}":
+            "{session} : {mode} n'a pas pu être gardé : {why}",
+        "{session}: transport {name}":
+            "{session} : transport {name}",
         "Extra arguments": "Arguments supplémentaires",
         "e.g.  {example}": "p. ex.  {example}",
         "Before connecting": "Avant la connexion",

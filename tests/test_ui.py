@@ -1381,164 +1381,141 @@ def test_a_client_whose_build_is_unknown_gets_no_usb_in_the_preview(make_ui, fak
     assert "could not tell whether" in log_text(ui)
 
 
-def udp_box(ui):
-    return next(w for w in widgets(ui) if w.winfo_class() == "TCheckbutton"
-                and w.cget("text") == "Use UDP when the server offers it")
-
-
 def sent(fake_client) -> list[str]:
     return json.loads(fake_client.read_text(encoding="utf-8"))["stdin"].splitlines()
 
 
-def test_the_udp_box_is_saved_per_connection(make_ui, fake_client, monkeypatch):
-    """Advanced: Use UDP when the server offers it, off by default, kept with each saved
-    connection. A client built with UDP gets /multitransport:udp when it is ticked and
-    /multitransport:tcp-only when it is not."""
-    monkeypatch.setenv("FAKE_UDP", "1")
-    ui = make_ui()
-    box = udp_box(ui)
-    assert ui.vars["udp"].get() is False
-    type_into(ui, entry_for(ui, ui.name), "lab")
-    type_into(ui, entry_for(ui, ui.vars["host"]), "rdp.example.com")
-    ui.tabs.select(box.master.tab_page)  # Advanced, as a user would open it: the client's build is asked
-    pump(ui, lambda: "/multitransport:tcp-only" in ui.preview.get("1.0", "end"))
-    assert str(box.cget("state")) == "normal"
-    assert ui.udp_note.cget("text").startswith("Can be smoother on Wi-Fi")
-    click(ui, box)
-    pump(ui, lambda: "/multitransport:udp" in ui.preview.get("1.0", "end"))
-    click(ui, button(ui, "Save"))
-    ui.name.set("other")
-    click(ui, box)
-    pump(ui, lambda: not ui.vars["udp"].get())
-    click(ui, button(ui, "Save"))
-    stored = json.loads(ui.store.read_text(encoding="utf-8"))
-    assert stored["lab"]["udp"] is True and stored["other"]["udp"] is False
-    again = make_ui()
-    again.saved_list.selection_set(again.visible.index("lab"))
-    again._on_select()
-    assert again.vars["udp"].get() is True
-    assert again._launch("lab", again._form(), "s3cret!") is True
-    pump(again, fake_client.exists)
-    assert [a for a in sent(fake_client) if a.startswith("/multitransport")] == ["/multitransport:udp"]
+def about_transport(args: list[str]) -> list[str]:
+    return [a for a in args if a.startswith(("/transport", "/quic", "/multitransport"))]
 
 
-def test_an_unticked_udp_box_sends_tcp_only(make_ui, fake_client, monkeypatch):
-    """Unticked, a client built with UDP is told tcp-only: a client whose own default is UDP
-    (upstream's) stays on TCP too."""
-    monkeypatch.setenv("FAKE_UDP", "1")
-    ui = make_ui()
-    assert ui._launch("demo", {"host": "rdp.example.com"}, "s3cret!") is True
-    pump(ui, fake_client.exists)
-    assert [a for a in sent(fake_client) if a.startswith("/multitransport")] == \
-        ["/multitransport:tcp-only"]
+def preview_words(ui) -> list[str]:
+    return ui.preview.get("1.0", "end").split()
 
 
-def test_the_udp_box_is_disabled_for_a_client_without_udp(make_ui, fake_client):
-    """A client built without UDP (the Windows client): the box is shown disabled with the
-    line that says why, and the client gets no /multitransport, even from a connection saved
-    with the box ticked; the log says so."""
-    ui = make_ui()
-    box = udp_box(ui)
-    ui.tabs.select(box.master.tab_page)
-    pump(ui, lambda: str(box.cget("state")) == "disabled")
-    assert ui.udp_note.cget("text") == "This client was built without UDP, so it always uses TCP."
-    assert ui._launch("demo", {"host": "rdp.example.com", "udp": True}, "s3cret!") is True
-    pump(ui, fake_client.exists)
-    assert not [a for a in sent(fake_client) if a.startswith("/multitransport")]
-    assert "was built without UDP; connecting over TCP" in log_text(ui)
-
-
-def test_udp_is_not_tried_when_the_client_cannot_be_asked(make_ui, fake_client, monkeypatch):
-    """A /buildconfig that cannot be read: no /multitransport (a client without UDP refuses a
-    value there), the box stays usable, and the log says why."""
-    monkeypatch.setenv("FAKE_NO_BUILDCONFIG", "1")
-    ui = make_ui()
-    box = udp_box(ui)
-    ui.tabs.select(box.master.tab_page)
-    ui.root.update()
-    assert str(box.cget("state")) == "normal"
-    assert ui._launch("demo", {"host": "rdp.example.com", "udp": True}, "s3cret!") is True
-    pump(ui, fake_client.exists)
-    assert not [a for a in sent(fake_client) if a.startswith("/multitransport")]
-    assert "could not tell whether" in log_text(ui) and "has UDP" in log_text(ui)
-
-
-def quic_box(ui):
-    return next(w for w in widgets(ui) if w.winfo_class() == "TCheckbutton"
-                and w.cget("text") == "Use QUIC when the server offers it")
-
-
-def test_the_quic_box_is_saved_per_connection(make_ui, fake_client, monkeypatch):
-    """Advanced: Use QUIC when the server offers it, right below the UDP box, off by default,
-    kept with each saved connection. A client built with QUIC gets /quic when it is ticked and
-    nothing when it is not."""
+def test_transport_is_one_choice_saved_per_connection(make_ui, fake_client, monkeypatch):
+    """Advanced: Transport, Auto by default, its four modes by name, kept with each saved
+    connection (the two ticks of earlier versions are gone); the client gets exactly
+    /transport:<mode>, and the line under it says what the mode does."""
     monkeypatch.setenv("FAKE_QUIC", "1")
+    monkeypatch.setenv("FAKE_UDP", "1")
     ui = make_ui()
-    box = quic_box(ui)
-    assert ui.vars["quic"].get() is False
-    assert box.master is udp_box(ui).master
-    assert int(box.grid_info()["row"]) > int(udp_box(ui).grid_info()["row"])
+    box = ui.transport_box
+    assert ui.vars["transport"].get() == "auto" and "udp" not in ui.vars and "quic" not in ui.vars
+    assert list(box.cget("values")) == ["Auto", "QUIC only", "TCP + UDP", "TCP only"]
+    assert box.get() == "Auto"
+    assert not [w for w in widgets(ui) if w.winfo_class() == "TCheckbutton"
+                and "when the server offers it" in str(w.cget("text"))]
     type_into(ui, entry_for(ui, ui.name), "lab")
     type_into(ui, entry_for(ui, ui.vars["host"]), "rdp.example.com")
-    ui.tabs.select(box.master.tab_page)  # Advanced: the client's build is asked
+    ui.tabs.select(box.master.tab_page)  # Advanced, as a user would open it: the build is asked
     pump(ui, lambda: ui._has_quic(ui._resolve_client(ui.vars["client"].get())) is True)
-    assert str(box.cget("state")) == "normal"
-    assert ui.quic_note.cget("text").startswith("Can be faster on Wi-Fi")
-    assert "/quic" not in ui.preview.get("1.0", "end").split()
-    click(ui, box)
-    pump(ui, lambda: "/quic" in ui.preview.get("1.0", "end").split())
+    assert about_transport(preview_words(ui)) == ["/transport:auto"]
+    assert ui.transport_line.cget("text").startswith("QUIC first; when it gives no answer in 5 s")
+    box.set("QUIC only")
+    pump(ui, lambda: about_transport(preview_words(ui)) == ["/transport:quic"])
+    assert ui.vars["transport"].get() == "quic"
+    assert ui.transport_line.cget("text").startswith("QUIC only, never TCP")
+    assert str(ui.transport_line.cget("foreground")) == "gray"
     click(ui, button(ui, "Save"))
     ui.name.set("other")
-    click(ui, box)
-    pump(ui, lambda: not ui.vars["quic"].get())
+    box.set("TCP + UDP")
+    pump(ui, lambda: about_transport(preview_words(ui)) == ["/transport:tcp+udp"])
     click(ui, button(ui, "Save"))
     stored = json.loads(ui.store.read_text(encoding="utf-8"))
-    assert stored["lab"]["quic"] is True and stored["other"]["quic"] is False
+    assert stored["lab"]["transport"] == "quic" and stored["other"]["transport"] == "tcp+udp"
+    assert "udp" not in stored["lab"] and "quic" not in stored["lab"]
     again = make_ui()
     again.saved_list.selection_set(again.visible.index("lab"))
     again._on_select()
-    assert again.vars["quic"].get() is True
+    assert again.transport_box.get() == "QUIC only"
     assert again._launch("lab", again._form(), "s3cret!") is True
     pump(again, fake_client.exists)
-    assert [a for a in sent(fake_client) if a.startswith("/quic")] == ["/quic"]
+    assert about_transport(sent(fake_client)) == ["/transport:quic"]
+    assert "+auto-reconnect" not in sent(fake_client)
 
 
-def test_an_unticked_quic_box_sends_nothing(make_ui, fake_client, monkeypatch):
-    """Unticked, a client built with QUIC gets no /quic: TCP, as before."""
-    monkeypatch.setenv("FAKE_QUIC", "1")
+def test_an_earlier_versions_ticks_open_as_a_mode(make_ui, fake_client):
+    """Saved by an earlier version: a ticked QUIC or UDP box opens as Auto, neither ticked as
+    TCP only (what that client was told: tcp-only, no /quic); either counts as no change, and
+    Connect from the list sends the mode without opening the form first."""
     ui = make_ui()
-    assert ui._launch("demo", {"host": "rdp.example.com"}, "s3cret!") is True
-    pump(ui, fake_client.exists)
-    assert not [a for a in sent(fake_client) if a.startswith("/quic")]
+    ui.store.parent.mkdir(parents=True, exist_ok=True)
+    ui.store.write_text(json.dumps({
+        "quic": {"host": "a.example.com", "quic": True, "udp": False},
+        "udp": {"host": "b.example.com", "quic": False, "udp": True},
+        "plain": {"host": "c.example.com", "quic": False, "udp": False},
+    }), encoding="utf-8")
+    again = make_ui()
+    for name, mode, shown in (("quic", "auto", "Auto"), ("udp", "auto", "Auto"),
+                              ("plain", "tcp", "TCP only")):
+        assert again.saved[name]["transport"] == mode and "udp" not in again.saved[name]
+        again.saved_list.selection_set(again.visible.index(name))
+        again._on_select()
+        again.saved_list.selection_clear(0, "end")
+        assert again.transport_box.get() == shown and not again._changed()
+    assert again._launch("plain", again.saved["plain"], "s3cret!") is True
+    pump(again, fake_client.exists)
+    assert about_transport(sent(fake_client)) == ["/transport:tcp"]
 
 
-def test_the_quic_box_is_disabled_for_a_client_without_quic(make_ui, fake_client):
-    """A client built without QUIC: the box is shown disabled with the line that says why, and
-    the client gets no /quic, even from a connection saved with the box ticked; the log says so."""
+@pytest.mark.parametrize("mode, build, words", [
+    ("quic", "", "This client was built without QUIC, so QUIC only can't connect."),
+    ("tcp+udp", "", "This client was built without UDP, so TCP + UDP can't connect."),
+    ("tcp", "FAKE_NO_TRANSPORT", "This client is too old to keep the transport you choose"),
+])
+def test_a_mode_the_client_cant_keep_is_said_and_refused(make_ui, fake_client, monkeypatch,
+                                                          mode, build, words):
+    """A client built without QUIC (UDP), or one from before /transport: the line under
+    Transport says why in red, and Connect refuses with the same words: never sent, never
+    sent another way."""
+    from rdp_kit_client import app
+    if build:
+        monkeypatch.setenv(build, "1")
+    errors = []
+    monkeypatch.setattr(app.messagebox, "showerror", lambda title, text: errors.append(text))
     ui = make_ui()
-    box = quic_box(ui)
-    ui.tabs.select(box.master.tab_page)
-    pump(ui, lambda: str(box.cget("state")) == "disabled")
-    assert ui.quic_note.cget("text") == "This client was built without QUIC, so it connects over TCP."
-    assert ui._launch("demo", {"host": "rdp.example.com", "quic": True}, "s3cret!") is True
+    ui.vars["host"].set("rdp.example.com")
+    ui.tabs.select(ui.transport_box.master.tab_page)
+    pump(ui, lambda: ui._resolve_client(ui.vars["client"].get()) in ui.buildconfigs)
+    client = ui._resolve_client(ui.vars["client"].get())
+    ui.helps[client] = app.client_help(client)  # what Connect's gather() learns
+    ui.vars["transport"].set(mode)
+    ui.root.update()
+    assert ui.transport_line.cget("text").startswith(words)
+    assert str(ui.transport_line.cget("foreground")) == "red"
+    assert ui._launch("lab", ui._form(), "s3cret!") is False
+    assert len(errors) == 1 and errors[0].startswith("lab: it did not connect: " + words)
+    assert not fake_client.exists()
+
+
+def test_auto_reaches_a_client_from_before_transport_as_its_own_choice(make_ui, fake_client,
+                                                                        monkeypatch):
+    """Auto on a client whose /help has no /transport: nothing about the transport, and the log
+    says it connects as the client itself chooses."""
+    from rdp_kit_client import app
+    monkeypatch.setenv("FAKE_NO_TRANSPORT", "1")
+    ui = make_ui()
+    client = ui._resolve_client(ui.vars["client"].get())
+    ui.helps[client] = app.client_help(client)
+    assert ui._launch("lab", {"host": "rdp.example.com"}, "s3cret!") is True
     pump(ui, fake_client.exists)
-    assert not [a for a in sent(fake_client) if a.startswith("/quic")]
-    assert "was built without QUIC; connecting over TCP" in log_text(ui)
+    assert about_transport(sent(fake_client)) == []
+    assert "has no /transport:<mode> (a client from before it); connecting as the client " \
+        "itself chooses" in log_text(ui)
 
 
-def test_quic_is_not_tried_when_the_client_cannot_be_asked(make_ui, fake_client, monkeypatch):
-    """A /buildconfig that cannot be read: no /quic (a client without QUIC stops on it), the
-    box stays usable, and the log says why."""
+def test_a_client_whose_build_cant_be_read_is_tried(make_ui, fake_client, monkeypatch):
+    """A /buildconfig that cannot be read: QUIC only is sent as chosen (the client refuses it
+    with words if it can't), and the line stays the mode's help."""
     monkeypatch.setenv("FAKE_NO_BUILDCONFIG", "1")
     ui = make_ui()
-    box = quic_box(ui)
-    ui.tabs.select(box.master.tab_page)
+    ui.vars["transport"].set("quic")
     ui.root.update()
-    assert str(box.cget("state")) == "normal"
-    assert ui._launch("demo", {"host": "rdp.example.com", "quic": True}, "s3cret!") is True
+    assert ui.transport_line.cget("text").startswith("QUIC only, never TCP")
+    assert ui._launch("lab", ui._form() | {"host": "rdp.example.com"}, "s3cret!") is True
     pump(ui, fake_client.exists)
-    assert not [a for a in sent(fake_client) if a.startswith("/quic")]
-    assert "could not tell whether" in log_text(ui) and "has QUIC" in log_text(ui)
+    assert about_transport(sent(fake_client)) == ["/transport:quic"]
 
 
 def test_the_camera_is_not_tried_when_the_client_cannot_be_asked(make_ui, fake_client,
@@ -1687,58 +1664,67 @@ def test_mac_a_held_device_runs_the_connection_as_administrator(make_ui, fake_cl
 
 
 @pytest.mark.parametrize("said, word, note", [
-    ("connected over QUIC (UDP 192.0.2.5:3387, BBRv3)", "QUIC",
-     "connected over QUIC (UDP 192.0.2.5:3387, BBRv3)"),
-    (("over TCP: QUIC got no answer at 192.0.2.5:3387 in 5.0 s (if this was the first connection "
-      "since the server started, the next one can use QUIC; otherwise the server doesn't offer it here)"),
-     "TCP (no QUIC answer)",
-     ("over TCP: QUIC got no answer at 192.0.2.5:3387 in 5.0 s. If this was the first connection since "
-      "the server started, the next one can use QUIC; otherwise the server doesn't offer QUIC here (its "
-      "doctor shows it).")),
+    ("transport: asked quic, got QUIC (UDP 192.0.2.5:3387, BBRv3) (forced)", "QUIC",
+     "transport QUIC (UDP 192.0.2.5:3387, BBRv3) (forced)"),
+    ("transport: asked auto, got TCP (auto: QUIC got no answer at 192.0.2.5:3387 in 5.0 s)", "TCP",
+     "transport TCP (auto: QUIC got no answer at 192.0.2.5:3387 in 5.0 s)"),
+    ("transport: asked quic, refused: QUIC only: no answer from 192.0.2.5:3387 over UDP in 5.0 s "
+     "(is UDP 3387 open/forwarded?)", "refused",
+     "QUIC only could not be kept: QUIC only: no answer from 192.0.2.5:3387 over UDP in 5.0 s "
+     "(is UDP 3387 open/forwarded?)"),
 ])
-def test_running_says_quic_or_tcp_and_why(make_ui, fake_client, monkeypatch, said, word, note):
-    """QUIC asked: the client's own line on how it connected beside the session in Running, and
-    the whole of it under the list (never a silent fallback); gone with the session."""
-    monkeypatch.setenv("FAKE_SAY", f"[INFO][com.freerdp.core.transport] - [transport_connect_quic]: {said}")
+def test_running_says_what_the_transport_got(make_ui, fake_client, monkeypatch, said, word, note):
+    """The client's own line on the mode asked and what it got beside the session in Running
+    (its short name), and the whole of it under the list, the mode in its brackets (never a
+    silent fallback); a refusal with the client's reason; gone with the session."""
+    from rdp_kit_client import app
+    level = "ERROR" if "refused" in said else "INFO"
+    monkeypatch.setenv("FAKE_SAY", f"[{level}][com.freerdp.core.transport] - "
+                                   f"[transport_connect_layer]: {said}")
     monkeypatch.setenv("FAKE_STAY", "3")
     ui = make_ui()
     assert ui._launch("lab", {"host": "rdp.example.com"}, "s3cret!") is True
     session = ui.sessions[0]
     pump(ui, lambda: ui.transport_note.cget("text"))
-    from rdp_kit_client import app
     assert ui.running_list.get(0) == f"{session.label} {app.GLYPHS['dot']} {word}"
     assert ui.transport_note.cget("text") == f"{session.label}: {note}"
     pump(ui, lambda: not ui.sessions)
     assert ui.transport_note.cget("text") == ""
 
 
-def test_the_quic_box_is_disabled_through_ssh(make_ui, fake_client, monkeypatch):
-    """An SSH tunnel in Before/after (or a proxy): UDP doesn't pass it, so the box is shown
-    disabled with the line that says why, the client gets no /quic and the log says so; taking
-    the tunnel out gives the box back."""
-    monkeypatch.setenv("FAKE_QUIC", "1")
+def test_quic_only_through_ssh_is_said_and_refused(make_ui, fake_client, monkeypatch):
+    """An SSH tunnel in Before/after (or a proxy): QUIC and RDP-UDP don't pass it, so QUIC only
+    and TCP + UDP are said in red under Transport and refused at Connect, before any client is
+    looked for; Auto and TCP only go through it. Taking the tunnel out gives the help back."""
+    from rdp_kit_client import app
+    monkeypatch.setenv("FAKE_UDP", "1")  # a client that can keep TCP + UDP, once direct
+    errors = []
+    monkeypatch.setattr(app.messagebox, "showerror", lambda title, text: errors.append(text))
     ui = make_ui()
-    box = quic_box(ui)
-    ui.tabs.select(box.master.tab_page)
-    pump(ui, lambda: ui._has_quic(ui._resolve_client(ui.vars["client"].get())) is True)
-    assert str(box.cget("state")) == "normal"
+    ui.tabs.select(ui.transport_box.master.tab_page)
+    pump(ui, lambda: ui._has_udp(ui._resolve_client(ui.vars["client"].get())) is True)
+    ui.vars["transport"].set("quic")
     ui.vars["pre"].set("ssh -N -L 13389:rdp.lan:3389 jump")
     ui.root.update()
-    assert str(box.cget("state")) == "disabled"
-    assert ui.quic_note.cget("text") == "QUIC needs a direct connection; this one goes through SSH."
-    ui.vars["quic"].set(True)
-    assert "/quic" not in ui.preview.get("1.0", "end").split()
+    assert ui.transport_line.cget("text") == ("QUIC only needs a direct connection; this one goes "
+                                              "through SSH. Choose Auto or TCP only.")
     ui.vars["pre"].set("")
     ui.vars["proxy"].set("http://proxy.lan:3128")
+    ui.vars["transport"].set("tcp+udp")
     ui.root.update()
-    assert ui.quic_note.cget("text") == "QUIC needs a direct connection; this one goes through a proxy."
+    assert ui.transport_line.cget("text") == ("TCP + UDP needs a direct connection; this one goes "
+                                              "through a proxy. Choose Auto or TCP only.")
+    assert str(ui.transport_line.cget("foreground")) == "red"
     ui.vars["proxy"].set("")
     ui.root.update()
-    assert str(box.cget("state")) == "normal" and ui.quic_note.cget("text").startswith("Can be faster")
-    # a saved connection with the box ticked: no /quic, and the log says why (the before command
-    # reads as ssh, and runs nothing: no real tunnel is opened here)
-    v = {"host": "rdp.example.com", "quic": True, "pre": "true ssh -N -L 13389:rdp.lan:3389 jump"}
-    assert ui._launch("tunnel", v, "s3cret!") is True
+    assert ui.transport_line.cget("text").startswith("TCP with RDP's UDP channel")
+    # the before command reads as ssh, and runs nothing: no real tunnel is opened here
+    v = {"host": "rdp.example.com", "transport": "quic",
+         "pre": "true ssh -N -L 13389:rdp.lan:3389 jump"}
+    assert ui._launch("tunnel", v, "s3cret!") is False
+    assert errors == ["tunnel: it did not connect: QUIC only needs a direct connection; this one "
+                      "goes through SSH. Choose Auto or TCP only."]
+    assert not fake_client.exists()
+    assert ui._launch("tunnel", {**v, "transport": "auto"}, "s3cret!") is True
     pump(ui, fake_client.exists)
-    assert not [a for a in sent(fake_client) if a.startswith("/quic")]
-    assert "QUIC needs a direct connection; this one goes through SSH. Connecting over TCP" in log_text(ui)
+    assert about_transport(sent(fake_client)) == ["/transport:auto"]
