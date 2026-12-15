@@ -15,6 +15,15 @@ stays choosable, since the server may have changed; a picked screen that was not
 list is left out of /server-screens, with a line in the log, and the client itself leaves out
 one the server no longer has when it connects ("/server-screens: the server has no screen N").
 Another server under the same name (its host or port changed) has no memory until it speaks.
+
+The user's own last pick in the session's top bar (Screens: all, or one) is kept here too, since
+a screen's number belongs to that server. The client logs it as
+
+    screen view: picked 2
+
+and gets it back as /sdl-screen:2 at the next Connect. With several displays in full screen a pick
+belongs to one display and lasts as long as that full screen ("screen view: display <id> picked
+2"): not kept.
 """
 
 from __future__ import annotations
@@ -27,8 +36,11 @@ from pathlib import Path
 
 CAN = "abilities"
 SCREENS = "screens"
+VIEW = "view"
+ALL = "all"
 # the message part of a WLog line ("[time] [pid:tid] [INFO][tag] - [function]: text"), or a bare one
 _LINE = re.compile(r"(?:^|\]: )server (can|screens): (.*?)\s*$")
+_VIEW = re.compile(r"(?:^|\]: )screen view: picked (all|[1-9]\d?)\s*$")
 _ABILITY = re.compile(r"^(?P<codec>\S+) 4:(?P<chroma>[024]):[024] (?P<bits>\d+)-bit: "
                       r"(?P<backend>.+) \((?P<kind>[^,()]+)(?P<off>, off)?\)$")
 _SCREEN = re.compile(r"^(?P<n>\d+): (?P<w>\d+)x(?P<h>\d+) at (?P<x>-?\d+),(?P<y>-?\d+)"
@@ -63,6 +75,12 @@ def read_line(line: str) -> tuple[str, str] | None:
     if not m:
         return None
     return (CAN if m.group(1) == "can" else SCREENS), m.group(2)
+
+
+def read_view(line: str) -> str | None:
+    """The screen the user just picked in the session ("all" or its number), else None."""
+    m = _VIEW.search(line)
+    return m.group(1) if m else None
 
 
 def parse_abilities(text: str) -> list[Ability]:
@@ -143,7 +161,7 @@ def screens_value(pick: str, windows: bool, known: list[Screen] | None,
 
 class Memory:
     """servers.json: {connection name: {"server": host:port, "abilities": text,
-    "abilities_at": ISO time, "screens": text, "screens_at": ISO time}}, in UTF-8."""
+    "abilities_at": ISO time, "screens": text, "screens_at": ISO time, "view": "2"}}, in UTF-8."""
 
     def __init__(self, path: Path):
         self.path = path
@@ -172,16 +190,34 @@ class Memory:
     def remember(self, name: str, v: dict, what: str, text: str, now: datetime) -> bool:
         """Keep a list the server just told; True when the file changed. Another server under
         the name starts a new memory."""
-        server = server_of(v)
-        e = self.data.get(name)
-        if not isinstance(e, dict) or e.get("server") != server:
-            e = self.data[name] = {"server": server}
+        e = self._own(name, v)
         if e.get(what) == text and _time(e.get(what + "_at")) and \
                 _time(e.get(what + "_at")).date() == now.date():
             return False  # the same list the same day: no write for each reconnect
         e[what], e[what + "_at"] = text, now.isoformat(timespec="seconds")
         self.save()
         return True
+
+    def view(self, name: str, v: dict) -> str:
+        """The screen picked last in a session of this connection: "all" or its number."""
+        e = self.entry(name, v)
+        return e[VIEW] if isinstance(e.get(VIEW), str) and \
+            re.fullmatch(r"[1-9]\d?", e[VIEW]) else ALL
+
+    def remember_view(self, name: str, v: dict, pick: str) -> bool:
+        """Keep the screen the user just picked; True when the file changed."""
+        if self.view(name, v) == pick:
+            return False
+        self._own(name, v)[VIEW] = pick
+        self.save()
+        return True
+
+    def _own(self, name: str, v: dict) -> dict:
+        """The connection's memory to write to, a new one when it was of another server."""
+        e = self.data.get(name)
+        if not isinstance(e, dict) or e.get("server") != server_of(v):
+            e = self.data[name] = {"server": server_of(v)}
+        return e
 
     def rename(self, old: str, new: str):
         if old in self.data and old != new:

@@ -88,16 +88,17 @@ LOG_LEVELS = ["(default)", "OFF", "FATAL", "ERROR", "WARN", "INFO", "DEBUG", "TR
 QUIET_LEVELS = ("WARN", "ERROR", "FATAL", "OFF")
 MEMORY_LOG_TAG = "com.freerdp.channels.astats.client"
 TRANSPORT_LOG_TAG = "com.freerdp.core.transport"  # "transport: asked <mode>, got <name>"
-KEPT_LOG_TAGS = (MEMORY_LOG_TAG, TRANSPORT_LOG_TAG)
+VIEW_LOG_TAG = "com.freerdp.client.SDL"  # "screen view: picked <all|n>"
+KEPT_LOG_TAGS = (MEMORY_LOG_TAG, TRANSPORT_LOG_TAG, VIEW_LOG_TAG)
 LOG_FILTERS = "/log-filters:"
 
 
 def memory_log_filters(level: str, extra: list[str]) -> list[str]:
     """The extra arguments, with the INFO lines the window reads kept at a quiet Log level (the
-    statistics channel's, for the server's memory, and the transport's, for QUIC or TCP): their
-    filters added to the last /log-filters given (FreeRDP's <tag>:<level>[,<tag>:<level>...]),
-    or one of its own; nothing when the level is not quiet. A tag the user's filters already
-    name keeps their level."""
+    statistics channel's, for the server's memory, the transport's, for QUIC or TCP, and the
+    client's own, for the screen picked in the session): their filters added to the last
+    /log-filters given (FreeRDP's <tag>:<level>[,<tag>:<level>...]), or one of its own; nothing
+    when the level is not quiet. A tag the user's filters already name keeps their level."""
     if level not in QUIET_LEVELS:
         return extra
     given = [i for i, a in enumerate(extra) if a.lower().startswith(LOG_FILTERS)]
@@ -160,6 +161,9 @@ SDL_HIDPI = "/sdl-hidpi"
 SERVER_SCREENS = "/server-screens"
 SCREEN_WINDOWS = "[,windows]"
 SCREEN_WINDOWS_SINCE = "20261202.21"
+# this device's own view of the server's screens: all, or one, and the top bar's Screens picks it
+# (the client, which asks the server for nothing; the last pick is kept in server_memory.py)
+VIEW_SCREEN = "/sdl-screen"
 MIN_SCALE, MAX_SCALE = 50, 400
 FIELDS = {  # name -> default; everything a saved connection stores
     "client": AUTO, "host": "", "port": "", "user": "", "domain": "", "gateway": "",
@@ -1042,7 +1046,7 @@ def build_args(v: dict, password: str, values: dict | None = None,
                server_stats: bool = True, camera: bool = True,
                usb: bool = True, usbip: list[str] | None = None,
                camera_pick: bool = True, screens: str | None = None,
-               transport_known: bool = True) -> list[str]:
+               transport_known: bool = True, view: str | None = None) -> list[str]:
     """Client arguments for the connection settings v, without the program name.
 
     values fills the placeholders in the proxy and the extra arguments. server_stats:
@@ -1058,6 +1062,8 @@ def build_args(v: dict, password: str, values: dict | None = None,
     exactly /transport:<the chosen mode> (transport.args).
     screens: what follows /server-screens: (App._screens_arg: the saved pick, checked against
     what the server told last time and what the client knows), None for none.
+    view: what follows /sdl-screen: (App._view_arg), None for a client without it. Several
+    monitors start with all of the screens: a pick there belongs to one monitor.
     """
     v = {**FIELDS, **v}
     args = [f"/v:{v['host'].strip()}"]
@@ -1097,6 +1103,8 @@ def build_args(v: dict, password: str, values: dict | None = None,
         args.append(f"/monitors:{','.join(monitors)}")
     if screens:
         args.append(f"{SERVER_SCREENS}:{screens}")
+    if view and VIEW_SCREEN not in v["extra"]:
+        args.append(f"{VIEW_SCREEN}:{srvmem.ALL if multimon else view}")
     gfx = codec_list.settle(v["gfx"], v.get("gfx_order", ""))[2]
     if gfx == "off":
         args.append("-gfx")
@@ -2374,6 +2382,12 @@ class App(ttk.Frame):
                 srvmem.server_of(session.v) == srvmem.server_of(self._form()):
             self._memory_show()
 
+    def _remember_view(self, session: "Session", pick: str):
+        """The user picked a screen in a session: its connection starts with it next time."""
+        if self.memory.remember_view(session.name, session.v, pick) and \
+                session.name == self._memory_name():
+            self._refresh_preview()
+
     def _screens_section(self, f, row: int):
         """The server's screens: a tick per screen the server told last time; the ticked ones
         are shown (/server-screens), none ticked shows all of them as before. A hint, never a
@@ -3419,6 +3433,16 @@ class App(ttk.Frame):
         not be read (QUIC only is then tried: the client refuses it with words)."""
         return transport.built(self.buildconfigs.get(client), transport.QUIC_BUILT)
 
+    def _view_arg(self, name: str, v: dict, client: str) -> str | None:
+        """What follows /sdl-screen: the screen picked last in a session of this connection, or
+        all. None for a client whose help does not name it (or could not be read), and for a
+        connection that has the server send only some of its screens (/server-screens): the top
+        bar's Screens goes on picking those."""
+        if VIEW_SCREEN not in (self.helps.get(client) or "") or v["server_windows"] \
+                or srvmem.pick_numbers(v["server_screens"]):
+            return None
+        return self.memory.view(name, v)
+
     def _command_text(self) -> str:
         v = self._form()
         client = self._resolve_client(v["client"]) or tr("<no client found>")
@@ -3432,7 +3456,8 @@ class App(ttk.Frame):
                               usbip=self._usbip_ids(v, client),
                               camera_pick=self._camera_pick(client) is True,
                               screens=self._screens_arg(self._memory_name(), v, client),
-                              transport_known=self._knows(client, transport.ARG))
+                              transport_known=self._knows(client, transport.ARG),
+                              view=self._view_arg(self._memory_name(), v, client))
         except ValueError as e:  # unbalanced quotes in the extra arguments
             return tr("error in extra arguments: {error}", error=e)
         return join_command([client, *args])
@@ -3683,8 +3708,10 @@ class App(ttk.Frame):
             usbip = self._usbip_ids(v, client)
             pick = self._camera_pick(client) is True
             screens = self._screens_arg(name, v, client, log=True)
+            view = self._view_arg(name, v, client)
             args = build_args(v, password or "", values, server_stats, camera, usb, usbip,
-                              camera_pick=pick, screens=screens, transport_known=known)
+                              camera_pick=pick, screens=screens, transport_known=known,
+                              view=view)
         except ValueError as e:
             messagebox.showerror(NAME, tr("{name}: extra arguments: {error}", name=name, error=e))
             return False
@@ -3693,7 +3720,8 @@ class App(ttk.Frame):
             return False
 
         shown = build_args(v, HIDDEN if password else "", values, server_stats, camera, usb,
-                           usbip, camera_pick=pick, screens=screens, transport_known=known)
+                           usbip, camera_pick=pick, screens=screens, transport_known=known,
+                           view=view)
         notes = [f"started: {join_command([client, *shown])}"]
         named = shared_folders.drive_args(
             shared_folders.with_legacy(shared_folders.parse(v["folders"]), v["drive"]))[1]
@@ -3835,6 +3863,8 @@ class App(ttk.Frame):
                         self._show_transport(session, *got)
                     if said := srvmem.read_line(line):
                         self._remember(session, *said)
+                    if (pick := srvmem.read_view(line)) and session in self.sessions:
+                        self._remember_view(session, pick)
                 elif session in self.sessions:
                     index = self.sessions.index(session)
                     self.sessions.pop(index)

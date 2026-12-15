@@ -463,7 +463,8 @@ def test_the_camera_channel_is_read_from_buildconfig(said, has):
 # which Running reads (the product owner's QUIC check, F1)
 TAG = "com.freerdp.channels.astats.client"
 TRANSPORT = "com.freerdp.core.transport"
-BOTH = f"{TAG}:INFO,{TRANSPORT}:INFO"
+VIEW = "com.freerdp.client.SDL"  # "screen view: picked <all|n>", the screen kept for next time
+BOTH = f"{TAG}:INFO,{TRANSPORT}:INFO,{VIEW}:INFO"
 
 
 @pytest.mark.parametrize("level", ["WARN", "ERROR", "FATAL", "OFF"])
@@ -486,12 +487,13 @@ def test_other_log_levels_add_no_filter(level):
     ("/log-filters:a:WARN /log-filters:b:ERROR",
      ["/log-filters:a:WARN", f"/log-filters:b:ERROR,{BOTH}"]),
     # their own entry for a tag wins, whatever its level; the other tag is still added
-    (f"/log-filters:{TAG}:OFF", [f"/log-filters:{TAG}:OFF,{TRANSPORT}:INFO"]),
+    (f"/log-filters:{TAG}:OFF", [f"/log-filters:{TAG}:OFF,{TRANSPORT}:INFO,{VIEW}:INFO"]),
     (f"/log-filters:a:WARN /log-filters:{TAG}:TRACE,b:INFO",
-     ["/log-filters:a:WARN", f"/log-filters:{TAG}:TRACE,b:INFO,{TRANSPORT}:INFO"]),
-    (f"/log-filters:{TRANSPORT}:WARN", [f"/log-filters:{TRANSPORT}:WARN,{TAG}:INFO"]),
-    # both named by them: nothing added
-    (f"/log-filters:{TAG}:OFF,{TRANSPORT}:ERROR", [f"/log-filters:{TAG}:OFF,{TRANSPORT}:ERROR"]),
+     ["/log-filters:a:WARN", f"/log-filters:{TAG}:TRACE,b:INFO,{TRANSPORT}:INFO,{VIEW}:INFO"]),
+    (f"/log-filters:{TRANSPORT}:WARN", [f"/log-filters:{TRANSPORT}:WARN,{TAG}:INFO,{VIEW}:INFO"]),
+    # all named by them: nothing added
+    (f"/log-filters:{TAG}:OFF,{TRANSPORT}:ERROR,{VIEW}:WARN",
+     [f"/log-filters:{TAG}:OFF,{TRANSPORT}:ERROR,{VIEW}:WARN"]),
     # an empty value of theirs
     ("/log-filters:", [f"/log-filters:{BOTH}"]),
 ])
@@ -500,3 +502,23 @@ def test_the_filter_merges_with_the_users(extra, filters):
     assert [a for a in args if a.startswith("/log-filters")] == filters
     if "/scale:140" in extra:
         assert "/scale:140" in args  # the rest of theirs stays
+
+
+def view_args(view, **v):
+    return [a for a in build_args({"host": "h", **v}, "", view=view) if "sdl-screen" in a]
+
+
+def test_the_screen_picked_last_is_the_view():
+    assert view_args("2") == ["/sdl-screen:2"]
+    assert view_args("all") == ["/sdl-screen:all"]  # with it the top bar's Screens is this view
+    assert view_args(None) == []  # a client without it
+
+
+def test_several_monitors_start_with_all_the_screens():
+    assert view_args("2", multimon=True) == ["/sdl-screen:all"]
+    assert view_args("2", monitors="0,1") == ["/sdl-screen:all"]
+    assert view_args("2", multimon=True, monitors="1") == ["/sdl-screen:2"]  # one monitor
+
+
+def test_the_users_own_view_argument_wins():
+    assert view_args("2", extra="/sdl-screen:3") == ["/sdl-screen:3"]

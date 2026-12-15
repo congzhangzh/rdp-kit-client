@@ -260,3 +260,80 @@ def test_a_session_remembers_what_its_server_said(make_ui, fake_client, home, mo
     monkeypatch.setattr("tkinter.messagebox.askyesno", lambda *a, **k: True)
     ui._delete()
     assert "lab" not in json.loads(ui.memory.path.read_text(encoding="utf-8"))
+
+
+# ---- the screen picked in the session (/sdl-screen) ------------------------------------------
+
+PICKED = ("[20:07:11:120] [4711:0000126a] [INFO][com.freerdp.client.SDL] - [pickScreen]: "
+          "screen view: picked {}")
+
+
+@pytest.mark.parametrize("line, pick", [
+    (PICKED.format(2), "2"), (PICKED.format("all"), "all"), ("screen view: picked 16", "16"),
+    (PICKED.format("0"), None), (PICKED.format("2 3"), None),
+    # several displays in full screen: that display's only, not kept
+    ("screen view: display 3 picked 2", None),
+    ("[INFO][com.freerdp.client.SDL] - [pickScreen]: screen view: shows 2 (1280x800 at 1280,0)",
+     None),
+    (REAL_SCREENS, None),
+])
+def test_the_picked_screen_is_read(line, pick):
+    assert srvmem.read_view(line) == pick
+
+
+def test_the_pick_is_kept_per_connection_and_server(tmp_path):
+    memory = srvmem.Memory(tmp_path / "servers.json")
+    assert memory.view("lab", LAB) == "all"
+    assert memory.remember_view("lab", LAB, "all") is False  # nothing new, no file
+    assert memory.remember_view("lab", LAB, "2") is True
+    assert memory.remember_view("lab", LAB, "2") is False
+    again = srvmem.Memory(memory.path)
+    assert again.view("lab", LAB) == "2" and again.view("other", LAB) == "all"
+    assert again.view("lab", {**LAB, "port": "3399"}) == "all"  # another server
+    memory.rename("lab", "work")
+    assert memory.view("work", LAB) == "2" and memory.view("lab", LAB) == "all"
+    assert memory.remember_view("work", LAB, "all") is True
+    assert memory.view("work", LAB) == "all"
+
+
+def test_a_broken_pick_is_all(tmp_path):
+    memory = srvmem.Memory(tmp_path / "servers.json")
+    for bad in (2, None, "", "0", "2 /f", "123"):
+        memory.data["lab"] = {"server": srvmem.server_of(LAB), "view": bad}
+        assert memory.view("lab", LAB) == "all"
+
+
+def sent(fake_client):
+    lines = json.loads(fake_client.read_text(encoding="utf-8"))["stdin"].splitlines()
+    return [a for a in lines if a.startswith("/sdl-screen")]
+
+
+def test_a_session_starts_with_the_screen_picked_last(make_ui, fake_client, home, monkeypatch):
+    monkeypatch.setenv("FAKE_SAY", PICKED.format(2))
+    ui = make_ui()
+    open_lab(ui)
+    v = {"host": "rdp.example.com"}
+    assert ui._launch("lab", v, "s3cret!") is True
+    pump(ui, lambda: ui.memory.view("lab", v) == "2" and not ui.sessions)
+    assert sent(fake_client) == ["/sdl-screen:all"]  # the first time: all of them
+    assert "/sdl-screen:2" in ui.preview.get("1.0", "end")
+    fake_client.unlink()
+    assert ui._launch("lab", v, "s3cret!") is True
+    pump(ui, lambda: fake_client.exists() and not ui.sessions)
+    assert sent(fake_client) == ["/sdl-screen:2"]
+
+
+def test_a_server_side_pick_keeps_its_own_menu(make_ui, fake_client, home):
+    ui = make_ui()
+    assert ui._launch("lab", {"host": "rdp.example.com", "server_screens": "2"},
+                      "s3cret!") is True
+    pump(ui, lambda: fake_client.exists() and not ui.sessions)
+    assert sent(fake_client) == []
+
+
+def test_a_client_before_the_view_gets_no_such_argument(make_ui, fake_client, home, monkeypatch):
+    monkeypatch.setenv("FAKE_NO_VIEW_SCREEN", "1")
+    ui = make_ui()
+    assert ui._launch("lab", {"host": "rdp.example.com"}, "s3cret!") is True
+    pump(ui, lambda: fake_client.exists() and not ui.sessions)
+    assert sent(fake_client) == []
