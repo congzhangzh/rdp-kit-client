@@ -12,6 +12,7 @@ Releases before 2026-11-07 had `0.x` tags; their sections keep those versions, w
   The screen you picked last is kept for each connection and shown again the next time. With
   several monitors a pick belongs to one monitor and is not kept. It needs a FreeRDP server; a
   connection that asks the server for only some of its screens keeps the menu it had.
+- Under the hood: the bundled client is FreeRDP 20261216.1 (rdp-release-kit 20261216.1).
 
 ## 20261213.2
 
