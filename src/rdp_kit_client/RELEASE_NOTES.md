@@ -5,7 +5,7 @@ Before a tag, rename "Unreleased" to that version: a release without its section
 before anything is published. The window shows these notes under *About*.
 Releases before 2026-11-07 had `0.x` tags; their sections keep those versions, with the date.
 
-## Unreleased
+## 20261216.1
 
 - The session's top bar has Screens: look at all of the server's screens, or only one, fitted to
   the window. It changes only your own view; the server and anyone else connected keep theirs.
