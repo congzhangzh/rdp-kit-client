@@ -202,11 +202,26 @@ def test_the_window_is_no_higher_with_the_words(make_ui, monkeypatch, language):
         assert note.winfo_width() >= note.winfo_reqwidth(), f"{word}: cut off at the side"
         assert note.winfo_rooty() + note.winfo_height() <= ui.log.winfo_rooty()
         assert ui.log.winfo_height() > 1
-    root.geometry("760x640")  # main()'s smallest size: the log gives the room, not the note
+    tabs, saved = ui.tabs.winfo_height(), ui.saved_list["height"]
+    root.geometry("760x640")  # main()'s smallest size: the log gives its room, the tabs the rest
     root.update()
+    for word in [w for w in WORDS if server_screens.SAID[w]]:
+        ui._show_screens_did(session, word)
+        root.update()
+        assert note.winfo_height() >= note.winfo_reqheight() > 1, f"{word}: cut off, small window"
+        assert note.winfo_rooty() + note.winfo_height() <= root.winfo_rooty() + 640
+        assert app.PAGE_MIN <= ui.tabs.winfo_height() < tabs
+    ui._screens_note(None)
     root.update()
-    assert note.winfo_height() >= note.winfo_reqheight() > 1
-    root.geometry("")
+    # the tabs and the saved connections have their room back, the window still small
+    assert (ui.tabs.winfo_height(), ui.saved_list["height"]) == (tabs, saved)
+    ui._screens_note(session)
+    root.update()
+    assert ui.tabs.winfo_height() < tabs
+    root.geometry("")  # its own size again: room for all
+    root.update()
+    assert (ui.tabs.winfo_height(), ui.saved_list["height"]) == (tabs, saved)
+    assert sizes() == before
     ui._show_screens_did(session, "made")
     ui._show_ticks(session, "shown")
     root.update()

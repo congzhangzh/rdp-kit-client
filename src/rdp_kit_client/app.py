@@ -1909,6 +1909,7 @@ class Tip:
 # the menu bar and the dock (macOS) or the panels (Linux), and the least a tab page asks for
 SCREEN_MARGIN = 120
 PAGE_MIN = 240
+NOTE_GAP = 4  # under the sentences over the log
 
 
 class App(ttk.Frame):
@@ -1993,7 +1994,7 @@ class App(ttk.Frame):
         self.bold = font.Font(root=self.root, font="TkDefaultFont", weight="bold")
         for widget in ("TLabel", "TCheckbutton"):
             ttk.Style(self.root).configure(f"Changed.{widget}", foreground=CHANGED, font=self.bold)
-        upper = ttk.Frame(self)
+        self.upper = upper = ttk.Frame(self)
         upper.pack(fill="x")
 
         side = ttk.Frame(upper)
@@ -2100,8 +2101,12 @@ class App(ttk.Frame):
         self.log_bar = log_bar
         self.screens_did_note = ttk.Label(right, text="", justify="left")
         self.screens_did_session = None
-        right.bind("<Configure>", lambda e: self.screens_did_note.configure(
-            wraplength=max(200, e.width - 8)))
+
+        def resized(event):
+            self.screens_did_note.configure(wraplength=max(200, event.width - 8))
+            self._note_room_soon()
+
+        right.bind("<Configure>", resized)
         self.log = tk.Text(right, height=5, wrap="none", font="TkFixedFont")
         scroll = ttk.Scrollbar(right, command=self.log.yview)
         self.log.configure(yscrollcommand=scroll.set)
@@ -2135,7 +2140,7 @@ class App(ttk.Frame):
 
         def fit(_=None):
             need = frame.winfo_reqheight()
-            cap = getattr(self, "_page_cap", None) or int(page.winfo_screenheight() * 0.6)
+            cap = self._page_height() - getattr(self, "_page_gives", 0)
             canvas.configure(scrollregion=(0, 0, frame.winfo_reqwidth(), need),
                              width=frame.winfo_reqwidth(), height=min(need, cap))
             if scrolls():
@@ -2187,11 +2192,44 @@ class App(ttk.Frame):
         excess = root.winfo_reqheight() - (root.winfo_screenheight() - SCREEN_MARGIN)
         if excess <= 0:
             return
-        tallest = max(min(frame.winfo_reqheight(), int(root.winfo_screenheight() * 0.6))
-                      for frame, _ in self._page_fits)
-        self._page_cap = max(PAGE_MIN, tallest - excess)
+        self._page_cap = max(PAGE_MIN, self._page_height() - excess)
         for _, fit in self._page_fits:
             fit()
+
+    def _page_height(self) -> int:
+        """What the tallest tab page asks for, at most 60 % of the screen (_grid), or what
+        _fit_to_screen left it."""
+        cap = getattr(self, "_page_cap", None) or int(self.winfo_screenheight() * 0.6)
+        return min(cap, max(frame.winfo_reqheight() for frame, _ in self._page_fits))
+
+    def _note_room(self):
+        """The sentences over the log are whole in a window lower than its own size too: where
+        the log's room is not enough for them, the tab pages (down to PAGE_MIN, they scroll) and
+        the list of saved connections beside them give the rest. They have it back once the
+        sentences are gone or the window is higher."""
+        self._note_room_due = False
+        if not self.winfo_exists():
+            return
+        self.update_idletasks()  # the heights below are those of the last change
+        note, given, gives = self.screens_did_note, getattr(self, "_page_gives", 0), 0
+        if not given:
+            self._upper_own = self.upper.winfo_height(), int(self.saved_list["height"])
+        height, rows = self._upper_own
+        if note.winfo_manager():
+            need = self.log_bar.winfo_reqheight() + note.winfo_reqheight() + NOTE_GAP
+            room = note.master.winfo_height() - (height - self.upper.winfo_height())
+            gives = max(0, min(need - room, self._page_height() - PAGE_MIN))
+        if gives != given:
+            self._page_gives = gives
+            row = max(1, self.saved_list.winfo_reqheight() // int(self.saved_list["height"]))
+            self.saved_list.configure(height=max(2, rows - -(-gives // row)))
+            for _, fit in self._page_fits:
+                fit()
+
+    def _note_room_soon(self):
+        if not getattr(self, "_note_room_due", False):
+            self._note_room_due = True
+            self.after_idle(self._note_room)
 
     def _row(self, frame, row, label, widget, *keys):
         text = ttk.Label(frame, text=label)
@@ -4016,11 +4054,13 @@ class App(ttk.Frame):
         if said:
             self.screens_did_session = session
             self.screens_did_note.configure(text="\n".join(said))
-            self.screens_did_note.pack(anchor="w", fill="x", pady=(0, 4), after=self.log_bar)
+            self.screens_did_note.pack(anchor="w", fill="x", pady=(0, NOTE_GAP),
+                                       after=self.log_bar)
         elif session is None or self.screens_did_session is session:
             self.screens_did_session = None
             self.screens_did_note.configure(text="")
             self.screens_did_note.pack_forget()
+        self._note_room_soon()
 
     def _show_hidpi(self, session: Session, display: str, mode: str, rest: str):
         """The live view of HiDPI: each monitor's mode beside the session in Running (one
