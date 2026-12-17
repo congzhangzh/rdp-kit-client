@@ -21,7 +21,7 @@ from keyring.errors import PasswordDeleteError
 # from before /sdl-hidpi, $FAKE_NO_STRICT one from before /gfx-codec-strict and HEVC's bit
 # depth, $FAKE_NO_SERVER_SCREENS one from before /server-screens, $FAKE_NO_SCREEN_WINDOWS one
 # from before its ",windows", $FAKE_NO_TRANSPORT one from before /transport, $FAKE_NO_VIEW_SCREEN
-# one from before /sdl-screen. $FAKE_SAY is a
+# one from before /sdl-screen, $FAKE_NO_SCREENS_MODE one from before /screens-on-server. $FAKE_SAY is a
 # line it says once connected, and $FAKE_STAY the seconds it then stays. $FAKE_SLOW: the
 # seconds it takes to answer /version, /help, /codec-list and /list:monitor.
 FAKE_CLIENT = """
@@ -68,6 +68,8 @@ if sys.argv[1:] == ["/help"]:  # FreeRDP 3's; $FAKE_NO_STATS: no overlay, $FAKE_
         # as FreeRDP prints it (20261202.21; before it, without "[,windows]": $FAKE_NO_SCREEN_WINDOWS)
         print("    /server-screens: <n>[,<n>...]"
               + ("" if os.environ.get("FAKE_NO_SCREEN_WINDOWS") else "[,windows]"))
+    if not os.environ.get("FAKE_NO_SCREENS_MODE"):  # as FreeRDP prints it (6cd162a146)
+        print("    /screens-on-server: auto|make|keep What a server with screens of its own ")
     if not os.environ.get("FAKE_NO_VIEW_SCREEN"):
         print("    /sdl-screen:all|<n>               Show all of the server's screens, or only screen <n>")
     if not os.environ.get("FAKE_NO_TRANSPORT"):  # $FAKE_NO_TRANSPORT: one from before /transport

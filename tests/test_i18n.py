@@ -19,7 +19,9 @@ def keys_in_source() -> set[str]:
             i18n.CJK_TK_HINT, i18n.CJK_TK_HINT_FOR,  # tr_in(code, i18n.X)
             *app.usbdev.KINDS,  # tr(d["kind"]) in the USB list
             *app.TRANSPORT_HELP.values(), *app.transport.LABELS.values(),
-            *app.TRANSPORT_WAS.values()}  # the Transport list
+            *app.TRANSPORT_WAS.values(),  # the Transport list
+            app.srvscreens.MAKE_HELP, *app.srvscreens.LABELS.values(),
+            *filter(None, app.srvscreens.SAID.values())}  # Screens on the server
     for node in ast.walk(ast.parse(SOURCE.read_text(encoding="utf-8"))):
         if not isinstance(node, ast.Call):
             continue

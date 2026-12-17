@@ -46,6 +46,7 @@ from rdp_kit_client import folders as shared_folders
 from rdp_kit_client import cameras as camdev
 from rdp_kit_client import usb as usbdev
 from rdp_kit_client import server_memory as srvmem
+from rdp_kit_client import server_screens as srvscreens
 from rdp_kit_client.i18n import tr
 from rdp_kit_client.names import NAME, adopt_old_config, config_dir, env, take_notice
 from rdp_kit_client.sessionlog import SessionLogs, logs_dir, open_folder
@@ -88,7 +89,8 @@ LOG_LEVELS = ["(default)", "OFF", "FATAL", "ERROR", "WARN", "INFO", "DEBUG", "TR
 QUIET_LEVELS = ("WARN", "ERROR", "FATAL", "OFF")
 MEMORY_LOG_TAG = "com.freerdp.channels.astats.client"
 TRANSPORT_LOG_TAG = "com.freerdp.core.transport"  # "transport: asked <mode>, got <name>"
-VIEW_LOG_TAG = "com.freerdp.client.SDL"  # "screen view: picked <all|n>"
+# "screen view: picked <all|n>", "screens on the server: <word>"
+VIEW_LOG_TAG = "com.freerdp.client.SDL"
 KEPT_LOG_TAGS = (MEMORY_LOG_TAG, TRANSPORT_LOG_TAG, VIEW_LOG_TAG)
 LOG_FILTERS = "/log-filters:"
 
@@ -96,9 +98,10 @@ LOG_FILTERS = "/log-filters:"
 def memory_log_filters(level: str, extra: list[str]) -> list[str]:
     """The extra arguments, with the INFO lines the window reads kept at a quiet Log level (the
     statistics channel's, for the server's memory, the transport's, for QUIC or TCP, and the
-    client's own, for the screen picked in the session): their filters added to the last
-    /log-filters given (FreeRDP's <tag>:<level>[,<tag>:<level>...]), or one of its own; nothing
-    when the level is not quiet. A tag the user's filters already name keeps their level."""
+    client's own, for the screen picked in the session and what the server did with its
+    screens): their filters added to the last /log-filters given (FreeRDP's
+    <tag>:<level>[,<tag>:<level>...]), or one of its own; nothing when the level is not quiet.
+    A tag the user's filters already name keeps their level."""
     if level not in QUIET_LEVELS:
         return extra
     given = [i for i, a in enumerate(extra) if a.lower().startswith(LOG_FILTERS)]
@@ -176,7 +179,7 @@ FIELDS = {  # name -> default; everything a saved connection stores
     "transport": transport.DEFAULT, "extra": "", "proxy": "", "pre": "", "pre_async": False,
     "pre_cleanup": True, "pre_wait_kind": WAIT_PORT, "pre_wait": "", "pre_timeout": "", "post": "",
     "remember_password": True, "usb": "", "folders": "", "cameras": "",
-    "server_screens": "", "server_windows": False,
+    "server_screens": "", "server_windows": False, "screens_on_server": srvscreens.AUTO,
 }
 PLACEHOLDERS = "%h host   %p port   %u user   %L a free local port   %% a %"
 WAIT_KINDS = (WAIT_PORT, WAIT_OUTPUT, WAIT_TIME)
@@ -407,6 +410,15 @@ def transport_client_problem(mode: str, knows: bool, has_quic: bool | None,
         return tr("This client was built without UDP, so TCP + UDP can't connect. Choose "
                   "another transport, or another client.")
     return None
+
+
+def screens_client_problem(mode: str, knows: bool) -> str | None:
+    """Why this client can't ask for "Screens on the server", None when it can (Auto asks for
+    nothing). knows: its /help names /screens-on-server; one that can't be read is tried."""
+    if knows or mode == srvscreens.AUTO:
+        return None
+    return tr("This client is too old for this choice of screens on the server (it has no "
+              "/screens-on-server). Update the client, or choose Auto.")
 
 
 def has_stats(client: str) -> bool | None:
@@ -1103,6 +1115,7 @@ def build_args(v: dict, password: str, values: dict | None = None,
         args.append(f"/monitors:{','.join(monitors)}")
     if screens:
         args.append(f"{SERVER_SCREENS}:{screens}")
+    args += srvscreens.args(v["screens_on_server"])
     if view and VIEW_SCREEN not in v["extra"]:
         args.append(f"{VIEW_SCREEN}:{srvmem.ALL if multimon else view}")
     gfx = codec_list.settle(v["gfx"], v.get("gfx_order", ""))[2]
@@ -2069,6 +2082,10 @@ class App(ttk.Frame):
         self.transport_note = ttk.Label(left, text="", wraplength=200, justify="left")
         self.transport_note.pack(anchor="w", fill="x")
         self.transport_session = None
+        # what the server did with its screens, when not what was asked (server_screens.py)
+        self.screens_did_note = ttk.Label(left, text="", wraplength=200, justify="left")
+        self.screens_did_note.pack(anchor="w", fill="x")
+        self.screens_did_session = None
         panes.add(left, weight=0)
         right = ttk.Frame(panes)
         log_bar = ttk.Frame(right)
@@ -2354,11 +2371,33 @@ class App(ttk.Frame):
         if keys:  # nothing rather than keys that may be wrong
             ttk.Label(f, text=tr("Show or hide them in a session: {keys}", keys=keys),
                       foreground="gray").grid(row=14, column=1, sticky="w")
-        self._screens_section(f, 15)
+        # what the server does with its own screens for this connection
+        self.screens_mode_box = self._choices(f, "screens_on_server", list(srvscreens.MODES),
+                                              state="readonly", labels=srvscreens.LABELS)
+        self._row(f, 15, tr("Screens on the server"), self.screens_mode_box, "screens_on_server")
+        self.screens_mode_line = ttk.Label(f, text="", foreground="gray", wraplength=420,
+                                           justify="left")
+        self.screens_mode_line.grid(row=16, column=1, sticky="w")
+        for key in ("screens_on_server", "client"):
+            self.vars[key].trace_add("write", lambda *_: self._screens_mode_state())
+        self._screens_mode_state()
+        self._screens_section(f, 17)
         # the memory follows the connection in the form: its name, or its server
         for var in (self.name, self.vars["host"], self.vars["port"]):
             var.trace_add("write", lambda *_: self._memory_show())
         return f
+
+    def _screens_mode_state(self):
+        """The line under Screens on the server: what Make new screens does to the windows, or,
+        in red, that this client is too old for the choice (Connect then refuses with the same
+        words); nothing for the other two."""
+        if not hasattr(self, "screens_mode_line"):
+            return  # a client's help read while the window is built
+        mode = srvscreens.of_saved(self._form())
+        client = self._resolve_client(self.vars["client"].get())
+        problem = screens_client_problem(mode, not client or self._knows(client, srvscreens.ARG))
+        text = problem or (tr(srvscreens.MAKE_HELP) if mode == srvscreens.MAKE else "")
+        self.screens_mode_line.configure(text=text, foreground="red" if problem else "gray")
 
     # ---- what the server said last time (server_memory.py) -----------------
 
@@ -2389,12 +2428,12 @@ class App(ttk.Frame):
             self._refresh_preview()
 
     def _screens_section(self, f, row: int):
-        """The server's screens: a tick per screen the server told last time; the ticked ones
+        """Screens to show: a tick per screen the server told last time; the ticked ones
         are shown (/server-screens), none ticked shows all of them as before. A hint, never a
         block: a pick the server no longer has is left out at Connect, with a line in the log.
         Each tick is named screen-<n>, for outside drivers."""
         box = ttk.Frame(f)
-        self._row(f, row, tr("Server's screens"), box, "server_screens", "server_windows")
+        self._row(f, row, tr("Screens to show"), box, "server_screens", "server_windows")
         self.marks[-1][0].grid_configure(sticky="nw", pady=(4, 2))
         self.screen_rows = ttk.Frame(box)
         self.screen_rows.pack(fill="x")
@@ -3389,6 +3428,7 @@ class App(ttk.Frame):
             self.helps[asked["client"]] = asked["help"]
             self._camera_show()
             self._transport_state()  # a client too old for /transport says so
+            self._screens_mode_state()  # and for /screens-on-server
         if asked["client"] and asked.get("buildconfig") is not None:
             self.buildconfigs[asked["client"]] = asked["buildconfig"]
             self._transport_state()
@@ -3628,6 +3668,11 @@ class App(ttk.Frame):
             # only Auto gets here: the client's own choice, said
             self._log(f"{name}: {client} has no {transport.ARG}<mode> (a client from before "
                       "it); connecting as the client itself chooses")
+        if problem := screens_client_problem(v["screens_on_server"],
+                                             self._knows(client, srvscreens.ARG)):
+            messagebox.showerror(NAME, tr("{name}: it did not connect: {why}", name=name,
+                                         why=problem))
+            return False
         if v["stats"] and not self._knows(client, SERVER_STATS_ARG):
             # the overlay without the server's rows: the client would stop on the argument
             self._log(f"{name}: {client} has no {SERVER_STATS_ARG} (FreeRDP 20261121.5 and "
@@ -3861,6 +3906,8 @@ class App(ttk.Frame):
                         self._show_hidpi(session, *hidpi)
                     if (got := transport.said(line)) and session in self.sessions:
                         self._show_transport(session, *got)
+                    if (did := srvscreens.read_line(line)) and session in self.sessions:
+                        self._show_screens_did(session, did)
                     if said := srvmem.read_line(line):
                         self._remember(session, *said)
                     if (pick := srvmem.read_view(line)) and session in self.sessions:
@@ -3884,6 +3931,9 @@ class App(ttk.Frame):
                     if self.transport_session is session:
                         self.transport_session = None
                         self.transport_note.configure(text="")
+                    if self.screens_did_session is session:
+                        self.screens_did_session = None
+                        self.screens_did_note.configure(text="")
                     if session.code in BAD_PASSWORD and not session.stopping:
                         self.after_idle(self._rejected, session)
                     elif session.code in REFUSED_LOGIN and not session.stopping:
@@ -3917,6 +3967,18 @@ class App(ttk.Frame):
             "{session}: {mode} could not be kept: {why}", session=session.label,
             mode=tr(transport.LABELS.get(asked, asked)), why=what)
             if refused else tr("{session}: transport {name}", session=session.label, name=what))
+
+    def _show_screens_did(self, session: Session, word: str):
+        """What the server did with its screens, when not what was asked; the client says it
+        again after a reconnect, so a session that got its screens then has nothing to say."""
+        said = srvscreens.SAID.get(word, "")
+        if said:
+            self.screens_did_session = session
+            self.screens_did_note.configure(
+                text=tr("{session}: {said}", session=session.label, said=tr(said)))
+        elif self.screens_did_session is session:
+            self.screens_did_session = None
+            self.screens_did_note.configure(text="")
 
     def _show_hidpi(self, session: Session, display: str, mode: str, rest: str):
         """The live view of HiDPI: each monitor's mode beside the session in Running (one
@@ -3982,6 +4044,7 @@ class App(ttk.Frame):
             if was:
                 self.transport_was[name] = (was, v["transport"])
                 self.load_notes.append(f"'{name}': {TRANSPORT_WAS[was]} (saved at the next Save)")
+            v["screens_on_server"] = srvscreens.of_saved(v)
             v.pop("udp", None)
             v.pop("quic", None)
             client = v.get("client", "")

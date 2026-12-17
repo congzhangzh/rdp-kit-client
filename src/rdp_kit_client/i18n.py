@@ -560,8 +560,30 @@ TEXTS = {
             "这个窗口的 Tk 画不出中文和日文（它没有 Xft）。请改用系统自带的 Python 启动客户端：uvx --python /usr/bin/python3 rdp-kit-client（需要软件包 {package}：{command}）。",
         "(default)": "（默认）",
         "off": "关闭",
-        "Server's screens":
-            '服务器的屏幕',
+        "Screens on the server":
+            "服务器上的屏幕",
+        "Make new screens":
+            "新建屏幕",
+        "Keep the server's":
+            "保留服务器的屏幕",
+        "Extra screens are removed. Their windows move to the screens that stay, and don't move back.":
+            "多余的屏幕会被移除，上面的窗口会移到留下的屏幕，以后不会自动移回。",
+        "Another device is using these screens, so they were not changed. To make new ones, disconnect it and connect again.":
+            "另一台设备正在使用这些屏幕，所以没有改动。要新建屏幕，请先断开那台设备，再重新连接。",
+        "This computer shows its real monitors, so new screens can't be made.":
+            "这台电脑显示的是真实显示器，无法新建屏幕。",
+        "This connection is view only, so it can't change the screens.":
+            "此连接仅供查看，不能更改屏幕。",
+        "This server is too old for this choice and used its own rule. The screens may have changed.":
+            "服务器版本太旧，不支持此选项，已按自己的规则处理，屏幕可能已改变。",
+        "This server doesn't know this choice and decides about the screens itself.":
+            "此服务器不支持此选项，屏幕由它自己决定。",
+        "{session}: {said}":
+            "{session}：{said}",
+        "This client is too old for this choice of screens on the server (it has no /screens-on-server). Update the client, or choose Auto.":
+            "此客户端版本太旧，不支持“服务器上的屏幕”的这个选项（没有 /screens-on-server）。请更新客户端，或选择“自动”。",
+        "Screens to show":
+            '要显示的屏幕',
         'Each in a window of its own':
             '每个屏幕一个窗口',
         '{number}: {width}x{height} at {x},{y}':
@@ -983,8 +1005,30 @@ TEXTS = {
             "このウィンドウの Tk は中国語や日本語を描けません（Xft がありません）。代わりにシステムの Python でクライアントを起動してください：uvx --python /usr/bin/python3 rdp-kit-client（パッケージ {package} が必要です：{command}）。",
         "(default)": "（既定）",
         "off": "オフ",
-        "Server's screens":
-            'サーバーの画面',
+        "Screens on the server":
+            "サーバー上の画面",
+        "Make new screens":
+            "新しい画面を作る",
+        "Keep the server's":
+            "サーバーの画面をそのまま使う",
+        "Extra screens are removed. Their windows move to the screens that stay, and don't move back.":
+            "余分な画面は取り除かれます。そのウィンドウは残る画面に移り、自動では元に戻りません。",
+        "Another device is using these screens, so they were not changed. To make new ones, disconnect it and connect again.":
+            "別の端末がこれらの画面を使用中のため、変更していません。新しく作るには、その端末を切断してから接続し直してください。",
+        "This computer shows its real monitors, so new screens can't be made.":
+            "このコンピューターは実際のモニターを表示しているため、新しい画面は作れません。",
+        "This connection is view only, so it can't change the screens.":
+            "この接続は表示専用のため、画面を変更できません。",
+        "This server is too old for this choice and used its own rule. The screens may have changed.":
+            "このサーバーは古く、この設定に対応していません。サーバー側の規則で処理したため、画面が変わった可能性があります。",
+        "This server doesn't know this choice and decides about the screens itself.":
+            "このサーバーはこの設定に対応していません。画面はサーバーが決めます。",
+        "{session}: {said}":
+            "{session}: {said}",
+        "This client is too old for this choice of screens on the server (it has no /screens-on-server). Update the client, or choose Auto.":
+            "このクライアントは古く、「サーバー上の画面」のこの設定に対応していません（/screens-on-serverがありません）。クライアントを更新するか、「自動」を選んでください。",
+        "Screens to show":
+            '表示する画面',
         'Each in a window of its own':
             '画面ごとに別のウィンドウ',
         '{number}: {width}x{height} at {x},{y}':
@@ -1407,8 +1451,30 @@ TEXTS = {
             "Le Tk de cette fenêtre ne sait pas dessiner le chinois ni le japonais (il n'a pas Xft). Lancez plutôt le client avec le Python du système : uvx --python /usr/bin/python3 rdp-kit-client (il faut le paquet {package} : {command}).",
         "(default)": "(par défaut)",
         "off": "désactivé",
-        "Server's screens":
-            'Écrans du serveur',
+        "Screens on the server":
+            "Écrans sur le serveur",
+        "Make new screens":
+            "Créer de nouveaux écrans",
+        "Keep the server's":
+            "Garder ceux du serveur",
+        "Extra screens are removed. Their windows move to the screens that stay, and don't move back.":
+            "Les écrans en trop sont retirés. Leurs fenêtres passent sur les écrans restants, sans retour automatique.",
+        "Another device is using these screens, so they were not changed. To make new ones, disconnect it and connect again.":
+            "Un autre appareil utilise ces écrans ; ils n'ont pas été modifiés. Pour en créer de nouveaux, déconnectez-le, puis reconnectez-vous.",
+        "This computer shows its real monitors, so new screens can't be made.":
+            "Cet ordinateur affiche ses vrais écrans ; impossible d'en créer de nouveaux.",
+        "This connection is view only, so it can't change the screens.":
+            "Cette connexion est en lecture seule ; elle ne peut pas modifier les écrans.",
+        "This server is too old for this choice and used its own rule. The screens may have changed.":
+            "Ce serveur est trop ancien pour ce choix et a suivi sa propre règle. Les écrans ont peut-être changé.",
+        "This server doesn't know this choice and decides about the screens itself.":
+            "Ce serveur ne connaît pas ce choix ; il gère lui-même les écrans.",
+        "{session}: {said}":
+            "{session} : {said}",
+        "This client is too old for this choice of screens on the server (it has no /screens-on-server). Update the client, or choose Auto.":
+            "Ce client est trop ancien pour ce choix d'écrans sur le serveur (il n'a pas /screens-on-server). Mettez le client à jour, ou choisissez Auto.",
+        "Screens to show":
+            'Écrans à afficher',
         'Each in a window of its own':
             'Chacun dans sa propre fenêtre',
         '{number}: {width}x{height} at {x},{y}':
