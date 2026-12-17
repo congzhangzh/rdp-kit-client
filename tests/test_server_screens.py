@@ -203,6 +203,9 @@ def test_the_window_is_no_higher_with_the_words(make_ui, monkeypatch, language):
         assert note.winfo_rooty() + note.winfo_height() <= ui.log.winfo_rooty()
         assert ui.log.winfo_height() > 1
     tabs, saved = ui.tabs.winfo_height(), ui.saved_list["height"]
+    # on a low screen (768 lines, GitHub's Windows) the tab pages are at their least already:
+    # they have nothing to give, and the log's room is enough
+    gives = ui._page_height() > app.PAGE_MIN
     root.geometry("760x640")  # main()'s smallest size: the log gives its room, the tabs the rest
     root.update()
     for word in [w for w in WORDS if server_screens.SAID[w]]:
@@ -210,14 +213,15 @@ def test_the_window_is_no_higher_with_the_words(make_ui, monkeypatch, language):
         root.update()
         assert note.winfo_height() >= note.winfo_reqheight() > 1, f"{word}: cut off, small window"
         assert note.winfo_rooty() + note.winfo_height() <= root.winfo_rooty() + 640
-        assert app.PAGE_MIN <= ui.tabs.winfo_height() < tabs
+        assert app.PAGE_MIN <= ui.tabs.winfo_height() <= tabs
+        assert (ui.tabs.winfo_height() < tabs) == gives
     ui._screens_note(None)
     root.update()
     # the tabs and the saved connections have their room back, the window still small
     assert (ui.tabs.winfo_height(), ui.saved_list["height"]) == (tabs, saved)
     ui._screens_note(session)
     root.update()
-    assert ui.tabs.winfo_height() < tabs
+    assert (ui.tabs.winfo_height() < tabs) == gives
     root.geometry("")  # its own size again: room for all
     root.update()
     assert (ui.tabs.winfo_height(), ui.saved_list["height"]) == (tabs, saved)
