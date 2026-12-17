@@ -1,6 +1,7 @@
 """Screens on the server: the choice per connection, what the client gets, what the server did."""
 
 import json
+from types import SimpleNamespace
 
 import pytest
 from helpers import log_text, pump
@@ -161,6 +162,34 @@ def test_a_reconnect_that_got_its_screens_clears_the_note(make_ui, fake_client, 
     pump(ui, lambda: "screens on the server: made" in log_text(ui))
     ui.root.update()
     assert ui.sessions and ui.screens_did_note.cget("text") == ""
+
+
+@pytest.mark.parametrize("language", ["en", "zh", "ja", "fr"])
+def test_the_words_take_their_room_from_the_running_list(make_ui, monkeypatch, language):
+    """The window asks for no more height with the words than without, so it still fits the
+    screen (test_tab_scroll.py) and they are not off its bottom; without words the list has its
+    own height again and the note takes no line."""
+    monkeypatch.setenv("RDP_KIT_CLIENT_LANG", language)
+    ui = make_ui()
+    root = ui.winfo_toplevel()
+    assert i18n.language == language
+    root.update()
+    height, rows, top = (root.winfo_reqheight(), ui.running_list["height"],
+                         ui.running_list.winfo_rooty())
+    assert not ui.screens_did_note.winfo_manager()
+    session = SimpleNamespace(label="lab (rdp.example.com)")
+    for word in [w for w in WORDS if server_screens.SAID[w]]:
+        ui._show_screens_did(session, word)
+        root.update()
+        note = ui.screens_did_note
+        assert root.winfo_reqheight() <= height, word
+        assert note.winfo_height() >= note.winfo_reqheight() > 1, f"{word}: cut off"
+        assert note.winfo_rooty() + note.winfo_height() <= root.winfo_rooty() + root.winfo_height()
+        assert (ui.running_list.winfo_rooty(), ui.running_list["height"] >= 2) == (top, True)
+    ui._show_screens_did(session, "made")
+    root.update()
+    assert not ui.screens_did_note.winfo_manager() and ui.running_list["height"] == rows
+    assert root.winfo_reqheight() == height
 
 
 def test_the_words_in_chinese(make_ui, fake_client, monkeypatch):

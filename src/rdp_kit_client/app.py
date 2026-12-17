@@ -2064,6 +2064,7 @@ class App(ttk.Frame):
         self.running_list = tk.Listbox(left, width=26, selectmode="extended",
                                        exportselection=False)
         self.running_list.pack(fill="both", expand=True)
+        self.running_rows = int(self.running_list.cget("height"))
         # which video decoder the newest session that said so runs: the GPU's or the software one
         self.decoder_note = ttk.Label(left, text="", wraplength=200, justify="left")
         self.decoder_note.pack(anchor="w", fill="x")
@@ -2082,9 +2083,9 @@ class App(ttk.Frame):
         self.transport_note = ttk.Label(left, text="", wraplength=200, justify="left")
         self.transport_note.pack(anchor="w", fill="x")
         self.transport_session = None
-        # what the server did with its screens, when not what was asked (server_screens.py)
+        # what the server did with its screens, when not what was asked (server_screens.py);
+        # shown only while it has words (_screens_did_say): an empty label still takes a line
         self.screens_did_note = ttk.Label(left, text="", wraplength=200, justify="left")
-        self.screens_did_note.pack(anchor="w", fill="x")
         self.screens_did_session = None
         panes.add(left, weight=0)
         right = ttk.Frame(panes)
@@ -3933,7 +3934,7 @@ class App(ttk.Frame):
                         self.transport_note.configure(text="")
                     if self.screens_did_session is session:
                         self.screens_did_session = None
-                        self.screens_did_note.configure(text="")
+                        self._screens_did_say("")
                     if session.code in BAD_PASSWORD and not session.stopping:
                         self.after_idle(self._rejected, session)
                     elif session.code in REFUSED_LOGIN and not session.stopping:
@@ -3974,11 +3975,24 @@ class App(ttk.Frame):
         said = srvscreens.SAID.get(word, "")
         if said:
             self.screens_did_session = session
-            self.screens_did_note.configure(
-                text=tr("{session}: {said}", session=session.label, said=tr(said)))
+            self._screens_did_say(tr("{session}: {said}", session=session.label, said=tr(said)))
         elif self.screens_did_session is session:
             self.screens_did_session = None
-            self.screens_did_note.configure(text="")
+            self._screens_did_say("")
+
+    def _screens_did_say(self, text: str):
+        """The words right under the Running list, which gives up the rows they need: the window
+        asks for no more height than without them, so they are not off a small screen's bottom
+        (_fit_to_screen). Without words, no label and the list's own height."""
+        rows = self.running_rows
+        self.screens_did_note.configure(text=text)
+        if text:
+            self.screens_did_note.pack(anchor="w", fill="x", after=self.running_list)
+            row = max(1, self.running_list.winfo_reqheight() // int(self.running_list["height"]))
+            rows = max(2, rows - -(-self.screens_did_note.winfo_reqheight() // row))
+        else:
+            self.screens_did_note.pack_forget()
+        self.running_list.configure(height=rows)
 
     def _show_hidpi(self, session: Session, display: str, mode: str, rest: str):
         """The live view of HiDPI: each monitor's mode beside the session in Running (one
