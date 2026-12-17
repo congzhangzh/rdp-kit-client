@@ -16,6 +16,7 @@ Releases before 2026-11-07 had `0.x` tags; their sections keep those versions, w
   with it. It needs our Linux server of the same kit with a GNOME session.
 - Server's screens is now called Screens to show: it changes only what this device shows. When the
   server can't show only the screens you ticked, the window says so, and how to look at one.
+- Under the hood: the bundled client is FreeRDP 20261217.1 (rdp-release-kit 20261217.1).
 
 ## 20261216.1
 
