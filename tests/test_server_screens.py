@@ -1,12 +1,13 @@
 """Screens on the server: the choice per connection, what the client gets, what the server did."""
 
 import json
-from types import SimpleNamespace
+from datetime import datetime
 
 import pytest
 from helpers import log_text, pump
 
 from rdp_kit_client import app, i18n, server_screens
+from rdp_kit_client import server_memory as srvmem
 from rdp_kit_client.app import build_args
 
 # the client's line; its words are FreeRDP's (client/SDL/common/test/TestSDLScreensAnswer.cpp has
@@ -15,6 +16,10 @@ SAYS = ("[20:07:11:120] [4711:0000126a] [INFO][com.freerdp.client.SDL] - [tellSc
         "screens on the server: {}")
 WORDS = ["made", "kept", "other-device", "real-screens", "view-only", "too-old",
          "unknown-server", "unknown-answer"]
+TICKS = SAYS.replace("screens on the server", "screens to show")  # refused, missing, shown
+LISTS = ("[20:07:11:130] [4711:0000126b] [INFO][com.freerdp.channels.astats.client] - "
+         "[astats_on_data_received]: server screens: {}")
+ONE, TWO = "1: 1024x768 at 0,0 (primary, shared)", "2: 1024x768 at 1024,0 (shared)"
 
 
 def asked(args):
@@ -138,8 +143,8 @@ def test_a_client_too_old_is_said_and_refused(make_ui, fake_client, monkeypatch,
 
 
 @pytest.mark.parametrize("word", WORDS)
-def test_running_says_what_the_server_did(make_ui, fake_client, monkeypatch, word):
-    """Words 2 to 6 under Running while the session runs, nothing when it did as asked."""
+def test_the_window_says_what_the_server_did(make_ui, fake_client, monkeypatch, word):
+    """Words 2 to 6 over the log while the session runs, nothing when it did as asked."""
     monkeypatch.setenv("FAKE_SAY", SAYS.format(word))
     monkeypatch.setenv("FAKE_STAY", "2")
     ui = make_ui()
@@ -164,32 +169,134 @@ def test_a_reconnect_that_got_its_screens_clears_the_note(make_ui, fake_client, 
     assert ui.sessions and ui.screens_did_note.cget("text") == ""
 
 
+def session_of(v: dict | None = None) -> app.Session:
+    return app.Session("lab", v or {}, {}, [], "", [], None)
+
+
 @pytest.mark.parametrize("language", ["en", "zh", "ja", "fr"])
-def test_the_words_take_their_room_from_the_running_list(make_ui, monkeypatch, language):
-    """The window asks for no more height with the words than without, so it still fits the
-    screen (test_tab_scroll.py) and they are not off its bottom; without words the list has its
-    own height again and the note takes no line."""
+def test_the_window_is_no_higher_with_the_words(make_ui, monkeypatch, language):
+    """Both sentences, each language: the window asks for no more height than without, so it
+    still fits the screen (test_tab_scroll.py); they are whole, over the log, and the Running list
+    stays as it was. Without words the note takes no line."""
     monkeypatch.setenv("RDP_KIT_CLIENT_LANG", language)
     ui = make_ui()
     root = ui.winfo_toplevel()
     assert i18n.language == language
     root.update()
-    height, rows, top = (root.winfo_reqheight(), ui.running_list["height"],
-                         ui.running_list.winfo_rooty())
-    assert not ui.screens_did_note.winfo_manager()
-    session = SimpleNamespace(label="lab (rdp.example.com)")
+    note, running = ui.screens_did_note, ui.running_list
+
+    def sizes():
+        return root.winfo_reqheight(), running.winfo_rooty(), running.winfo_height()
+
+    before = sizes()
+    assert not note.winfo_manager()
+    session = session_of()
+    ui._show_ticks(session, "refused")
     for word in [w for w in WORDS if server_screens.SAID[w]]:
         ui._show_screens_did(session, word)
         root.update()
-        note = ui.screens_did_note
-        assert root.winfo_reqheight() <= height, word
-        assert note.winfo_height() >= note.winfo_reqheight() > 1, f"{word}: cut off"
-        assert note.winfo_rooty() + note.winfo_height() <= root.winfo_rooty() + root.winfo_height()
-        assert (ui.running_list.winfo_rooty(), ui.running_list["height"] >= 2) == (top, True)
-    ui._show_screens_did(session, "made")
+        root.update()  # the note's width follows the pane's
+        assert note.cget("text").count("\n") == 1
+        assert sizes() == before, word
+        assert note.winfo_height() >= note.winfo_reqheight() > 1, f"{word}: cut off below"
+        assert note.winfo_width() >= note.winfo_reqwidth(), f"{word}: cut off at the side"
+        assert note.winfo_rooty() + note.winfo_height() <= ui.log.winfo_rooty()
+        assert ui.log.winfo_height() > 1
+    root.geometry("760x640")  # main()'s smallest size: the log gives the room, not the note
     root.update()
-    assert not ui.screens_did_note.winfo_manager() and ui.running_list["height"] == rows
-    assert root.winfo_reqheight() == height
+    root.update()
+    assert note.winfo_height() >= note.winfo_reqheight() > 1
+    root.geometry("")
+    ui._show_screens_did(session, "made")
+    ui._show_ticks(session, "shown")
+    root.update()
+    root.update()
+    assert not note.winfo_manager() and note.cget("text") == "" and sizes() == before
+
+
+def test_the_ticks_words():
+    assert server_screens.TICKS_WORDS == ("refused", "missing", "shown")
+    for word in server_screens.TICKS_WORDS:
+        assert server_screens.read_ticks(TICKS.format(word)) == word
+        assert server_screens.read_line(TICKS.format(word)) is None
+    assert server_screens.read_ticks(SAYS.format("made")) is None
+    assert server_screens.read_ticks("/server-screens: nothing to show, the server's screens "
+                                     "stay") is None
+
+
+@pytest.mark.parametrize("word", ["refused", "missing"])
+def test_ticks_the_server_cannot_honour_are_said(make_ui, fake_client, monkeypatch, word):
+    """One sentence for both, while the session runs."""
+    monkeypatch.setenv("FAKE_SAY", TICKS.format(word))
+    monkeypatch.setenv("FAKE_STAY", "2")
+    ui = make_ui()
+    assert ui._launch("lab", {"host": "rdp.example.com", "server_screens": "1"}, "s3cret!") is True
+    label = ui.sessions[0].label
+    pump(ui, lambda: ui.screens_did_note.cget("text"))
+    assert ui.screens_did_note.cget("text") == f"{label}: {server_screens.TICKS_UNUSED}"
+    pump(ui, lambda: not ui.sessions)
+    assert ui.screens_did_note.cget("text") == "" and not ui.screens_did_note.winfo_manager()
+
+
+def test_the_ticks_come_below_the_other_device(make_ui):
+    """Whichever the client says first; each goes by its own word, an unknown word by none."""
+    ui = make_ui()
+    session = session_of()
+    ticks = f"{session.label}: {server_screens.TICKS_UNUSED}"
+    other = f"{session.label}: {server_screens.SAID['other-device']}"
+    text = lambda: ui.screens_did_note.cget("text")  # noqa: E731
+    ui._show_ticks(session, "refused")
+    assert text() == ticks
+    ui._show_screens_did(session, "other-device")
+    assert text() == f"{other}\n{ticks}"
+    ui._show_ticks(session, "a-newer-word")
+    assert text() == f"{other}\n{ticks}"
+    ui._show_ticks(session, "shown")
+    assert text() == other
+    ui._show_screens_did(session, "made")
+    assert text() == ""
+
+
+def told_one_screen(home, monkeypatch, told: str):
+    """The server had screen 1 only last time; now it tells these."""
+    memory = srvmem.Memory(home / "servers.json")
+    memory.remember("lab", {"host": "rdp.example.com"}, srvmem.SCREENS, ONE, datetime.now())
+    monkeypatch.setenv("FAKE_SAY", told)
+    monkeypatch.setenv("FAKE_STAY", "2")
+
+
+def test_ticks_left_out_at_connect_are_said_once(make_ui, fake_client, home, monkeypatch):
+    """The client never hears of them, so the window says it, when the server tells again that it
+    has none of them."""
+    told_one_screen(home, monkeypatch, LISTS.format(ONE))
+    ui = make_ui()
+    ui.memory = srvmem.Memory(home / "servers.json")
+    v = {"host": "rdp.example.com", "server_screens": "2"}
+    assert ui._launch("lab", v, "s3cret!") is True
+    session = ui.sessions[0]
+    assert ui.screens_did_note.cget("text") == ""  # not before the server told its screens
+    pump(ui, lambda: ui.screens_did_note.cget("text"))
+    assert ui.screens_did_note.cget("text") == f"{session.label}: {server_screens.TICKS_UNUSED}"
+    said = []
+    monkeypatch.setattr(ui, "_screens_note", said.append)
+    ui._left_out_ticks(session, ONE)
+    assert said == []
+    lines = json.loads(fake_client.read_text(encoding="utf-8"))["stdin"].splitlines()
+    assert "/v:rdp.example.com" in lines
+    assert not [a for a in lines if a.startswith("/server-screens")]
+
+
+@pytest.mark.parametrize("ticks,told", [("2", f"{ONE}; {TWO}"), ("", ONE), ("1,2", ONE)])
+def test_nothing_is_said_of_the_ticks(make_ui, fake_client, home, monkeypatch, ticks, told):
+    """The ticked screen is there again; no ticks; one of the ticked screens is there."""
+    told_one_screen(home, monkeypatch, LISTS.format(told))
+    ui = make_ui()
+    ui.memory = srvmem.Memory(home / "servers.json")
+    assert ui._launch("lab", {"host": "rdp.example.com", "server_screens": ticks},
+                      "s3cret!") is True
+    pump(ui, lambda: "server screens: " in log_text(ui))
+    ui.root.update()
+    assert ui.sessions and ui.screens_did_note.cget("text") == ""
 
 
 def test_the_words_in_chinese(make_ui, fake_client, monkeypatch):

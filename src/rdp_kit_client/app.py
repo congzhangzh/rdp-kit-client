@@ -89,7 +89,7 @@ LOG_LEVELS = ["(default)", "OFF", "FATAL", "ERROR", "WARN", "INFO", "DEBUG", "TR
 QUIET_LEVELS = ("WARN", "ERROR", "FATAL", "OFF")
 MEMORY_LOG_TAG = "com.freerdp.channels.astats.client"
 TRANSPORT_LOG_TAG = "com.freerdp.core.transport"  # "transport: asked <mode>, got <name>"
-# "screen view: picked <all|n>", "screens on the server: <word>"
+# "screen view: picked <all|n>", "screens on the server: <word>", "screens to show: <word>"
 VIEW_LOG_TAG = "com.freerdp.client.SDL"
 KEPT_LOG_TAGS = (MEMORY_LOG_TAG, TRANSPORT_LOG_TAG, VIEW_LOG_TAG)
 LOG_FILTERS = "/log-filters:"
@@ -1702,6 +1702,9 @@ class Session:
         self.decoding = ""  # the kind of video decoder it says it runs, once it says so
         self.transport = ""  # what it got, as the client says it (transport.said), shortened
         self.hidpi: dict[str, tuple[str, str]] = {}  # display id -> (mode, the rest), as said
+        self.screens_did = ""  # what the server did with its screens, when not what was asked
+        self.ticks_unused = False  # it can't show only the screens ticked in Screens to show
+        self.ticks_left_out = False  # Connect sent none of them, not said yet
         self.no_server_rows = False  # live stats, but the client has no +astats
         self.no_camera = False  # the camera ticked, but the client has no camera channel
         # Windows: the devices lent through usbipd-win, (id, name); the log says when each is
@@ -2064,7 +2067,6 @@ class App(ttk.Frame):
         self.running_list = tk.Listbox(left, width=26, selectmode="extended",
                                        exportselection=False)
         self.running_list.pack(fill="both", expand=True)
-        self.running_rows = int(self.running_list.cget("height"))
         # which video decoder the newest session that said so runs: the GPU's or the software one
         self.decoder_note = ttk.Label(left, text="", wraplength=200, justify="left")
         self.decoder_note.pack(anchor="w", fill="x")
@@ -2083,10 +2085,6 @@ class App(ttk.Frame):
         self.transport_note = ttk.Label(left, text="", wraplength=200, justify="left")
         self.transport_note.pack(anchor="w", fill="x")
         self.transport_session = None
-        # what the server did with its screens, when not what was asked (server_screens.py);
-        # shown only while it has words (_screens_did_say): an empty label still takes a line
-        self.screens_did_note = ttk.Label(left, text="", wraplength=200, justify="left")
-        self.screens_did_session = None
         panes.add(left, weight=0)
         right = ttk.Frame(panes)
         log_bar = ttk.Frame(right)
@@ -2094,7 +2092,17 @@ class App(ttk.Frame):
         ttk.Label(log_bar, text=tr("Log")).pack(side="left")
         ttk.Button(log_bar, text=tr("Open log folder"),
                    command=lambda: open_folder(self.session_logs.folder)).pack(side="right")
-        self.log = tk.Text(right, height=10, wrap="none", font="TkFixedFont")
+        # what the server did with its screens, when not what was asked (server_screens.py), over
+        # the log's whole width: two sentences are too long for the column under Running. Shown
+        # only while it has words (_screens_note). The log asks for half of the Running list's
+        # rows, beside which it is as high anyway: the rest is this note's, so the window asks for
+        # no more height with it (_fit_to_screen)
+        self.log_bar = log_bar
+        self.screens_did_note = ttk.Label(right, text="", justify="left")
+        self.screens_did_session = None
+        right.bind("<Configure>", lambda e: self.screens_did_note.configure(
+            wraplength=max(200, e.width - 8)))
+        self.log = tk.Text(right, height=5, wrap="none", font="TkFixedFont")
         scroll = ttk.Scrollbar(right, command=self.log.yview)
         self.log.configure(yscrollcommand=scroll.set)
         scroll.pack(side="right", fill="y")
@@ -3802,6 +3810,9 @@ class App(ttk.Frame):
             notes.append(f"USB: this connection runs as administrator (sudo) for {device}")
         stdin = "".join(a + "\n" for a in args)
         session = Session(name, v, values, argv, stdin, notes, self.output, env, lent)
+        # ticks in Screens to show, all of them left out: the server had none of those last time
+        session.ticks_left_out = (self._knows(client, SERVER_SCREENS) and
+                                  not srvmem.pick_numbers(screens or ""))
         self.sessions.append(session)
         self.running_list.insert("end", session.label)
         chosen = camdev.choice_of(v)
@@ -3909,8 +3920,12 @@ class App(ttk.Frame):
                         self._show_transport(session, *got)
                     if (did := srvscreens.read_line(line)) and session in self.sessions:
                         self._show_screens_did(session, did)
+                    if (ticks := srvscreens.read_ticks(line)) and session in self.sessions:
+                        self._show_ticks(session, ticks)
                     if said := srvmem.read_line(line):
                         self._remember(session, *said)
+                        if said[0] == srvmem.SCREENS and session in self.sessions:
+                            self._left_out_ticks(session, said[1])
                     if (pick := srvmem.read_view(line)) and session in self.sessions:
                         self._remember_view(session, pick)
                 elif session in self.sessions:
@@ -3933,8 +3948,7 @@ class App(ttk.Frame):
                         self.transport_session = None
                         self.transport_note.configure(text="")
                     if self.screens_did_session is session:
-                        self.screens_did_session = None
-                        self._screens_did_say("")
+                        self._screens_note(None)
                     if session.code in BAD_PASSWORD and not session.stopping:
                         self.after_idle(self._rejected, session)
                     elif session.code in REFUSED_LOGIN and not session.stopping:
@@ -3972,27 +3986,41 @@ class App(ttk.Frame):
     def _show_screens_did(self, session: Session, word: str):
         """What the server did with its screens, when not what was asked; the client says it
         again after a reconnect, so a session that got its screens then has nothing to say."""
-        said = srvscreens.SAID.get(word, "")
+        session.screens_did = srvscreens.SAID.get(word, "")
+        self._screens_note(session)
+
+    def _show_ticks(self, session: Session, word: str):
+        """Whether the server shows only the screens ticked in Screens to show: the client says
+        refused or missing once per connection, and shown when it does after all."""
+        if word in srvscreens.TICKS_WORDS:
+            session.ticks_unused = word != srvscreens.TICKS_SHOWN
+            self._screens_note(session)
+
+    def _left_out_ticks(self, session: Session, told: str):
+        """The server has none of the ticked screens, as last time: Connect left them all out
+        (_screens_arg), so the client does not know of them and says nothing."""
+        ticked = srvmem.pick_numbers(session.v.get("server_screens", ""))
+        screens = {s.number for s in srvmem.parse_screens(told)}
+        if session.ticks_left_out and ticked and screens and not screens & set(ticked):
+            session.ticks_left_out = False  # once
+            session.ticks_unused = True
+            self._screens_note(session)
+
+    def _screens_note(self, session: Session | None):
+        """The sentences on a session's screens over the log, the ticks' below what the server
+        did with its screens; no label without any, for an empty one still takes a line."""
+        said = [] if session is None else [
+            tr("{session}: {said}", session=session.label, said=tr(text))
+            for text in (session.screens_did, srvscreens.TICKS_UNUSED * session.ticks_unused)
+            if text]
         if said:
             self.screens_did_session = session
-            self._screens_did_say(tr("{session}: {said}", session=session.label, said=tr(said)))
-        elif self.screens_did_session is session:
+            self.screens_did_note.configure(text="\n".join(said))
+            self.screens_did_note.pack(anchor="w", fill="x", pady=(0, 4), after=self.log_bar)
+        elif session is None or self.screens_did_session is session:
             self.screens_did_session = None
-            self._screens_did_say("")
-
-    def _screens_did_say(self, text: str):
-        """The words right under the Running list, which gives up the rows they need: the window
-        asks for no more height than without them, so they are not off a small screen's bottom
-        (_fit_to_screen). Without words, no label and the list's own height."""
-        rows = self.running_rows
-        self.screens_did_note.configure(text=text)
-        if text:
-            self.screens_did_note.pack(anchor="w", fill="x", after=self.running_list)
-            row = max(1, self.running_list.winfo_reqheight() // int(self.running_list["height"]))
-            rows = max(2, rows - -(-self.screens_did_note.winfo_reqheight() // row))
-        else:
+            self.screens_did_note.configure(text="")
             self.screens_did_note.pack_forget()
-        self.running_list.configure(height=rows)
 
     def _show_hidpi(self, session: Session, display: str, mode: str, rest: str):
         """The live view of HiDPI: each monitor's mode beside the session in Running (one

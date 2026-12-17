@@ -21,7 +21,8 @@ def keys_in_source() -> set[str]:
             *app.TRANSPORT_HELP.values(), *app.transport.LABELS.values(),
             *app.TRANSPORT_WAS.values(),  # the Transport list
             app.srvscreens.MAKE_HELP, *app.srvscreens.LABELS.values(),
-            *filter(None, app.srvscreens.SAID.values())}  # Screens on the server
+            *filter(None, app.srvscreens.SAID.values()),  # Screens on the server
+            app.srvscreens.TICKS_UNUSED}  # Screens to show
     for node in ast.walk(ast.parse(SOURCE.read_text(encoding="utf-8"))):
         if not isinstance(node, ast.Call):
             continue

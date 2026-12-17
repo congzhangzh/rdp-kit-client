@@ -578,6 +578,8 @@ TEXTS = {
             "服务器版本太旧，不支持此选项，已按自己的规则处理，屏幕可能已改变。",
         "This server doesn't know this choice and decides about the screens itself.":
             "此服务器不支持此选项，屏幕由它自己决定。",
+        "This server can't show only the screens you ticked, so all of them are shown. To look at one, clear the ticks in Screens to show, connect again, and use Screens in the session's top bar.":
+            "此服务器不能只显示您勾选的屏幕，所以显示了全部屏幕。要只看一个屏幕，请在“要显示的屏幕”里取消勾选，重新连接，然后用会话顶栏里的 Screens。",
         "{session}: {said}":
             "{session}：{said}",
         "This client is too old for this choice of screens on the server (it has no /screens-on-server). Update the client, or choose Auto.":
@@ -1023,6 +1025,8 @@ TEXTS = {
             "このサーバーは古く、この設定に対応していません。サーバー側の規則で処理したため、画面が変わった可能性があります。",
         "This server doesn't know this choice and decides about the screens itself.":
             "このサーバーはこの設定に対応していません。画面はサーバーが決めます。",
+        "This server can't show only the screens you ticked, so all of them are shown. To look at one, clear the ticks in Screens to show, connect again, and use Screens in the session's top bar.":
+            "このサーバーは選んだ画面だけを表示できないため、すべての画面を表示しています。1つだけ見るには、「表示する画面」のチェックを外して接続し直し、セッション上部のバーの Screens で選んでください。",
         "{session}: {said}":
             "{session}: {said}",
         "This client is too old for this choice of screens on the server (it has no /screens-on-server). Update the client, or choose Auto.":
@@ -1469,6 +1473,8 @@ TEXTS = {
             "Ce serveur est trop ancien pour ce choix et a suivi sa propre règle. Les écrans ont peut-être changé.",
         "This server doesn't know this choice and decides about the screens itself.":
             "Ce serveur ne connaît pas ce choix ; il gère lui-même les écrans.",
+        "This server can't show only the screens you ticked, so all of them are shown. To look at one, clear the ticks in Screens to show, connect again, and use Screens in the session's top bar.":
+            "Ce serveur ne peut pas afficher seulement les écrans cochés ; ils sont donc tous affichés. Pour n'en voir qu'un, décochez-les dans « Écrans à afficher », reconnectez-vous, puis utilisez Screens dans la barre en haut de la session.",
         "{session}: {said}":
             "{session} : {said}",
         "This client is too old for this choice of screens on the server (it has no /screens-on-server). Update the client, or choose Auto.":

@@ -11,10 +11,11 @@ Releases before 2026-11-07 had `0.x` tags; their sections keep those versions, w
   Auto, as before; Make new screens, one for each monitor the connection uses, or one for its
   window (extra ones are removed, their windows move to the rest and don't move back); or Keep
   the server's, where nothing is made or removed. It is kept for each connection. Screens another
-  connected device made are not changed while it is in use. Running says so when the server could
-  not do what you chose, and a client too old for the choice does not connect with it. It needs
-  our Linux server of the same kit with a GNOME session.
-- Server's screens is now called Screens to show: it changes only what this device shows.
+  connected device made are not changed while it is in use. The window says so, over the log, when
+  the server could not do what you chose, and a client too old for the choice does not connect
+  with it. It needs our Linux server of the same kit with a GNOME session.
+- Server's screens is now called Screens to show: it changes only what this device shows. When the
+  server can't show only the screens you ticked, the window says so, and how to look at one.
 
 ## 20261216.1
 

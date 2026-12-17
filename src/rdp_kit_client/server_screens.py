@@ -19,6 +19,13 @@ the client, once per connection when it is known:
 The words are client_common_screens_answer()'s verdicts, spelled by the SDL client
 (client/SDL/SDL3/sdl_screens_answer.hpp, whose test has the same list as tests/
 test_server_screens.py). A client without that line tells nothing, and nothing is guessed.
+
+"Screens to show" (the ticks, FreeRDP's /server-screens) has a line of its own, from the same file:
+
+    screens to show: refused
+
+refused: the server can't change what it sends; missing: it has none of the ticked screens; either
+one is said once per connection, and shown when only the ticked ones show after all.
 """
 
 import re
@@ -45,6 +52,13 @@ SAID = {
     "unknown-server": "This server doesn't know this choice and decides about the screens itself.",
     "unknown-answer": "",
 }
+# the ticks can't be honoured (the product owner's words, B4); "Screens" is the top bar's own word
+TICKS_UNUSED = ("This server can't show only the screens you ticked, so all of them are shown. To "
+                "look at one, clear the ticks in Screens to show, connect again, and use Screens "
+                "in the session's top bar.")
+TICKS_SHOWN = "shown"
+TICKS_WORDS = ("refused", "missing", TICKS_SHOWN)
+_TICKS = re.compile(r"(?:^|\]: )screens to show: ([a-z-]+)\s*$")
 _LINE = re.compile(r"(?:^|\]: )screens on the server: ([a-z-]+)\s*$")
 
 
@@ -63,4 +77,10 @@ def args(mode: str) -> list[str]:
 def read_line(line: str) -> str | None:
     """The client's word for what the server did, None for any other line."""
     m = _LINE.search(line)
+    return m.group(1) if m else None
+
+
+def read_ticks(line: str) -> str | None:
+    """The client's word for the ticks in Screens to show, None for any other line."""
+    m = _TICKS.search(line)
     return m.group(1) if m else None
