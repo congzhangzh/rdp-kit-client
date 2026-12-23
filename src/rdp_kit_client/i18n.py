@@ -109,12 +109,16 @@ REFUSED_LOGIN = ("The server refused the login. Check the user name and password
                  "this account may use Remote Desktop on that computer. On a Mac, use the "
                  "short name of the account whose screen is shared.")
 
-# the PO's words for a server without TLS (no-safe-encryption.v1.md): the server alone is not
-# blamed, as somebody in between may have changed its answer
+# the PO's words for a server without TLS (no-safe-encryption.v3.md), before and after the two
+# commands: the server alone is not blamed, as somebody in between may have changed its answer
 NO_SAFE_ENCRYPTION = (
-    "No safe encryption with this server: it is very old, or somebody in between is interfering. "
-    "Your password was not sent. Only if you know that the server is very old and you trust the "
-    "network, add /sec:rdp to \"Extra arguments\" of this connection.")
+    "Not connected: this server offers no safe encryption. Your password was not sent. If it is "
+    "a Linux computer with xrdp, for example Ubuntu 24.04, xrdp may be unable to read its own "
+    "key. Run these two commands on the server, then connect again:")
+NO_SAFE_ENCRYPTION_AGAIN = (
+    "If this message comes back, the server is very old, or somebody in between is interfering. "
+    "Only if you know the server and trust the network, add /sec:rdp to \"Extra arguments\" of "
+    "this connection.")
 
 # On Linux, a Tk without Xft (uv's python-build-standalone) draws with X core fonts, which have no
 # Chinese or Japanese: picked there, the window can't show them. The line says how to start the
@@ -503,7 +507,9 @@ TEXTS = {
         "The server did not accept the password for {user} on {name}.\nTry another one:":
             "服务器没有接受 {name} 上 {user} 的密码。\n请换一个试试：",
         NO_SAFE_ENCRYPTION:
-            "无法与这台服务器建立安全的加密：它可能非常旧，也可能有人在中间干扰。你的密码没有发送。只有当你确定这台服务器非常旧，并且信任所在的网络时，才在此连接的“额外参数”中加入 /sec:rdp。",
+            "未连接：这台服务器没有提供安全的加密。你的密码没有发送。如果它是装有 xrdp 的 Linux 电脑（例如 Ubuntu 24.04），可能是 xrdp 无法读取自己的密钥。请在服务器上运行下面两条命令，然后重新连接：",
+        NO_SAFE_ENCRYPTION_AGAIN:
+            "如果仍然出现这条提示，说明服务器非常旧，或者有人在中间干扰。只有当你了解这台服务器并信任所在的网络时，才在此连接的“额外参数”中加入 /sec:rdp。",
         REFUSED_LOGIN:
             "服务器拒绝了登录。请检查用户名和密码，并确认这个账户在那台电脑上可以使用远程桌面。如果是 Mac，请使用被共享屏幕的那个账户的短名称。",
         "{count} session(s) still running. Close them and quit?":
@@ -952,7 +958,9 @@ TEXTS = {
         "The server did not accept the password for {user} on {name}.\nTry another one:":
             "サーバーは {name} の {user} のパスワードを受け付けませんでした。\n別のパスワードを試してください:",
         NO_SAFE_ENCRYPTION:
-            "このサーバーとは安全な暗号化ができません。サーバーが非常に古いか、途中で誰かが妨害している可能性があります。パスワードは送信していません。サーバーが非常に古いとわかっていて、ネットワークを信頼できる場合に限り、この接続の「追加の引数」に /sec:rdp を追加してください。",
+            "接続していません。このサーバーは安全な暗号化に対応していません。パスワードは送信していません。xrdp を使う Linux（例：Ubuntu 24.04）の場合、xrdp が自分の鍵を読めていない可能性があります。サーバーで次の 2 つのコマンドを実行してから、もう一度接続してください。",
+        NO_SAFE_ENCRYPTION_AGAIN:
+            "それでもこのメッセージが出る場合は、サーバーが非常に古いか、途中で誰かが妨害しています。サーバーをよく知っていて、ネットワークを信頼できる場合に限り、この接続の「追加の引数」に /sec:rdp を追加してください。",
         REFUSED_LOGIN:
             "サーバーがログインを拒否しました。ユーザー名とパスワード、そしてこのアカウントがそのコンピューターでリモート デスクトップを使えるかを確認してください。Mac の場合は、画面を共有しているアカウントの短い名前を使ってください。",
         "{count} session(s) still running. Close them and quit?":
@@ -1402,7 +1410,9 @@ TEXTS = {
         "The server did not accept the password for {user} on {name}.\nTry another one:":
             "Le serveur n'a pas accepté le mot de passe de {user} sur {name}.\nEssayez-en un autre :",
         NO_SAFE_ENCRYPTION:
-            "Pas de chiffrement sûr avec ce serveur : il est très ancien, ou quelqu’un intervient entre vous et lui. Votre mot de passe n’a pas été envoyé. Seulement si vous savez que le serveur est très ancien et que vous faites confiance au réseau, ajoutez /sec:rdp aux « Arguments supplémentaires » de cette connexion.",
+            "Non connecté : ce serveur ne propose pas de chiffrement sûr. Votre mot de passe n’a pas été envoyé. S’il s’agit d’un ordinateur Linux avec xrdp, par exemple Ubuntu 24.04, xrdp n’arrive peut-être pas à lire sa propre clé. Lancez ces deux commandes sur le serveur, puis reconnectez-vous :",
+        NO_SAFE_ENCRYPTION_AGAIN:
+            "Si ce message revient, le serveur est très ancien, ou quelqu’un intervient entre vous et lui. Seulement si vous connaissez le serveur et faites confiance au réseau, ajoutez /sec:rdp aux « Arguments supplémentaires » de cette connexion.",
         REFUSED_LOGIN:
             "Le serveur a refusé la connexion. Vérifiez le nom d’utilisateur et le mot de passe, et que ce compte peut utiliser le Bureau à distance sur cet ordinateur. Sur un Mac, utilisez le nom court du compte dont l’écran est partagé.",
         "{count} session(s) still running. Close them and quit?":

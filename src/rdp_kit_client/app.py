@@ -203,6 +203,8 @@ REFUSED_LOGIN = {9, 144}
 # Client exit code for a server that offers no TLS (ERRCONNECT_NO_SAFE_ENCRYPTION): the client
 # stops there, before the password. /sec:rdp in the extra arguments allows the old encryption.
 NO_SAFE_ENCRYPTION = 163
+# what cures xrdp that can't read its own key (tried on Ubuntu 24.04); only shown, never run
+XRDP_KEY_COMMANDS = "sudo usermod -aG ssl-cert xrdp\nsudo systemctl restart xrdp"
 SUPERVISE = str(Path(__file__).with_name("supervise.py"))
 
 
@@ -1348,6 +1350,35 @@ def show_text(root: tk.Tk, title: str, text: str):
     box.insert("1.0", text)
     box.configure(state="disabled")  # read only, still selectable
     ttk.Button(top, text=tr("Close"), command=top.destroy).pack(pady=(0, 8))
+    return top
+
+
+def show_no_safe_encryption(root: tk.Tk, name: str) -> tk.Toplevel:
+    """Why the client stopped at a server without safe encryption, with the commands that cure
+    the most common case to select or copy (a message box has neither on Linux)."""
+    top = tk.Toplevel(root)
+    top.title(NAME)
+    top.transient(root)
+    top.resizable(False, False)
+    frame = ttk.Frame(top, padding=12)
+    frame.pack(fill="both", expand=True)
+    ttk.Label(frame, text=name).pack(anchor="w")
+    ttk.Label(frame, text=tr(i18n.NO_SAFE_ENCRYPTION), wraplength=480,
+              justify="left").pack(anchor="w", pady=(6, 6))
+    box = tk.Text(frame, height=2, width=44, font="TkFixedFont")
+    box.insert("1.0", XRDP_KEY_COMMANDS)
+    box.configure(state="disabled")  # read only, still selectable
+    box.pack(fill="x")
+
+    def copy():
+        top.clipboard_clear()
+        top.clipboard_append(XRDP_KEY_COMMANDS + "\n")
+
+    ttk.Button(frame, text=tr("Copy"), command=copy).pack(anchor="e", pady=(4, 0))
+    ttk.Label(frame, text=tr(i18n.NO_SAFE_ENCRYPTION_AGAIN), wraplength=480,
+              justify="left").pack(anchor="w", pady=(6, 0))
+    ttk.Button(frame, text=tr("Close"), command=top.destroy).pack(side="right", pady=(10, 0))
+    top.bind("<Escape>", lambda _: top.destroy())
     return top
 
 
@@ -3927,7 +3958,7 @@ class App(ttk.Frame):
         """Only the old, unsafe encryption was offered: say so. The password never left, so it
         stays as it is; no new try, and the window adds nothing by itself."""
         self._log(f"{session.name}: no safe encryption with this server")
-        messagebox.showerror(NAME, f"{session.name}\n\n{tr(i18n.NO_SAFE_ENCRYPTION)}")
+        show_no_safe_encryption(self.root, session.name)
 
     def _refused(self, session: Session):
         """The server refused the login: say what to check, then show that connection

@@ -256,21 +256,40 @@ def test_no_safe_encryption_is_said_and_changes_nothing(make_ui, fake_client, me
     memory_keyring.set_password(*credentials.key(LAB), "old")
     monkeypatch.setenv("FAKE_REJECT", "old")
     monkeypatch.setenv("FAKE_REJECT_CODE", "163")
-    asked, errors = [], []
+    asked, shown = [], []
+    real = app.show_no_safe_encryption
     monkeypatch.setattr(app, "ask_password", prompt(None, asked))
-    monkeypatch.setattr(app.messagebox, "showerror", lambda title, text: errors.append(text))
+    monkeypatch.setattr(app, "show_no_safe_encryption",
+                        lambda root, name: shown.append((name, real(root, name))))
     ui = make_ui()
     fill(ui, "lab")
     extra = ui.vars["extra"].get()
     assert "/p:old" in connect(ui, fake_client)
-    pump(ui, lambda: errors)
+    pump(ui, lambda: shown)
     for _ in range(10):
         ui.root.update()
-    assert errors == [f"lab\n\n{i18n.NO_SAFE_ENCRYPTION}"]
+    assert [name for name, _ in shown] == ["lab"]  # once
     assert asked == [] and log_text(ui).count("exited with code") == 1
     assert "no safe encryption with this server" in log_text(ui)
     assert ui.vars["extra"].get() == extra and "/sec" not in extra
     assert memory_keyring.items == {credentials.key(LAB): "old"}
+
+
+def test_the_window_for_no_safe_encryption_has_the_commands_to_copy(make_ui):
+    """The two commands, by themselves, in a box to select from and behind Copy."""
+    ui = make_ui()
+    top = app.show_no_safe_encryption(ui.root, "lab")
+    parts = [w for f in top.winfo_children() for w in f.winfo_children()]
+    labels = [str(w.cget("text")) for w in parts if w.winfo_class() == "TLabel"]
+    assert labels == ["lab", i18n.NO_SAFE_ENCRYPTION, i18n.NO_SAFE_ENCRYPTION_AGAIN]
+    box, = [w for w in parts if w.winfo_class() == "Text"]
+    commands = ["sudo usermod -aG ssl-cert xrdp", "sudo systemctl restart xrdp"]
+    assert box.get("1.0", "end").split("\n")[:2] == commands and box.cget("state") == "disabled"
+    copy, close = [w for w in parts if w.winfo_class() == "TButton"]
+    copy.invoke()
+    assert ui.root.clipboard_get().splitlines() == commands
+    close.invoke()
+    assert not top.winfo_exists()
 
 
 def test_a_locked_account_is_not_asked_again(make_ui, fake_client, memory_keyring, monkeypatch):
