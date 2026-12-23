@@ -3246,7 +3246,7 @@ class App(ttk.Frame):
                     self._camera_show()
                     self._refresh_preview()
 
-            wait()
+            self.after(0, wait)  # not at once: at the start an early answer would come before the log and the preview
             if client not in self.camera_lists:  # "Looking for cameras…" the first time only
                 self._camera_show()
         # whether the client has the camera channel: its /buildconfig, as for UDP and USB

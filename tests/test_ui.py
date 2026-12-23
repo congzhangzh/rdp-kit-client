@@ -198,6 +198,24 @@ def test_an_old_client_is_refused(make_ui, fake_client, monkeypatch):
     assert not fake_client.exists()  # never started: the password stays off the command line
 
 
+@pytest.mark.parametrize("cameras", [None, []])
+def test_the_window_opens_when_the_cameras_are_answered_at_once(make_ui, fake_client, monkeypatch, cameras):
+    """The client's camera list may be there before the window is built: it is shown and logged
+    afterwards (a client that cannot list them ended the app at its start)."""
+    from rdp_kit_client import app
+
+    class Quick(app.threading.Thread):
+        def start(self):
+            super().start()
+            self.join(0.2)  # the answer is there before start() is back
+
+    monkeypatch.setattr(app.camdev, "list_cameras", lambda *a, **k: cameras)
+    monkeypatch.setattr(app.threading, "Thread", Quick)
+    ui = make_ui()
+    pump(ui, lambda: ui.camera_lists)
+    assert ("cannot list them" in log_text(ui)) == (cameras is None)
+
+
 def test_a_client_of_unknown_version_is_tried(make_ui, fake_client, monkeypatch):
     """A client whose /version cannot be read (too slow on a busy computer, or no
     version in its answer) is started all the same, with a word in the log: unknown
