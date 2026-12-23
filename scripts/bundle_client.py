@@ -45,6 +45,7 @@ PLATFORMS = {
     "win_amd64": "windows-x86_64.zip",
     "win_arm64": "windows-aarch64.zip",
 }
+MAC = PLATFORMS["macosx_12_0_arm64"]  # the one file a kit release may lack
 # The kit's licenses/ also covers the Python and the rdp-kit-client it ships, which
 # do not come along here: uv brings the Python, the wheel is rdp-kit-client itself.
 NOT_THE_CLIENT = re.compile(r"(python_|rdp_kit_client|freerdp_tk)")  # freerdp_tk: the old name
@@ -90,7 +91,10 @@ def pin(version: str, freerdp: str) -> None:
     ends = tuple(PLATFORMS.values())
     lines = [line for line in sums.splitlines()
              if line.split()[-1].startswith("sdl3-freerdp-") and line.endswith(ends)]
-    if len(lines) != len(PLATFORMS):
+    if len(lines) == len(PLATFORMS) - 1 and not any(line.endswith(MAC) for line in lines):
+        # a kit release made while GitHub had no Mac
+        print(f"release {version}: no client for the Mac; its users keep the version before")
+    elif len(lines) != len(PLATFORMS):
         sys.exit(f"release {version} has {len(lines)} clients, not {len(PLATFORMS)}")
     head = LOCK.read_text(encoding="utf-8").partition("\n\n")[0].rstrip()
     LOCK.write_text(head + "\n\n" + f"# release {version}\n" + f"# freerdp {freerdp}\n"
@@ -185,6 +189,9 @@ def main() -> None:
     lock = read_lock()
     release = lock_release()
     for tag, end in PLATFORMS.items():
+        if end == MAC and not any(n.endswith(end) for n in lock):
+            print(f"release {release} has no client for the Mac: no wheel for it")
+            continue
         name = next(n for n in lock if n.endswith(end))
         data = fetch(f"{KIT}/{release}/{name}")
         if hashlib.sha256(data).hexdigest() != lock[name]:

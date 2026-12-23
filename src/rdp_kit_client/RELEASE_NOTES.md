@@ -5,6 +5,18 @@ Before a tag, rename "Unreleased" to that version: a release without its section
 before anything is published. The window shows these notes under *About*.
 Releases before 2026-11-07 had `0.x` tags; their sections keep those versions, with the date.
 
+## 20261223.2
+
+- The window keeps the size you give it. When you tiled it to half the screen, stretched it or dragged its corner, it could
+  jump back to its first size, also after a reconnect.
+- Linux: the sound catches up after a network hiccup. When the line stood still for a moment, the sound stayed behind the
+  picture until you connected again; now it is back in time within about 3 s. The sound held up during the cut is skipped.
+- Known, Linux: with PulseAudio the sound can be about 1.4 s behind from the start, when the computer's sound output was
+  asleep as you connected. The repair comes later.
+- Known: the app can close right at its start. This is rare; start it again. Earlier releases do it too. The repair comes later.
+- Linux and Windows only: GitHub had no Mac free when this version was built. On a Mac you keep getting the version before.
+- Under the hood: the bundled client is FreeRDP 20261223.2 (rdp-release-kit 20261223.2).
+
 ## 20261223.1
 
 - Under the hood: the bundled client is FreeRDP 20261223.1 (rdp-release-kit 20261223.1).

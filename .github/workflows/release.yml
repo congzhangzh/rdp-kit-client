@@ -70,6 +70,18 @@ jobs:
             echo "test run of $sha on main: ${run:-none yet}"
             if [ "$status" = completed ]; then
               [ "$conclusion" = success ] && exit 0
+              # GitHub is at times short of Macs (2026-12-22: none in 15 min, twice in one run): a Mac job that
+              # never got a machine (cancelled, no runner, no step) doesn't hold the release; one that ran and
+              # failed does, and so does any other job that is not green
+              if bad=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs?per_page=100" -q '
+                    .jobs[] | select(.conclusion != "success" and .conclusion != "skipped")
+                    | if .name == "desktop (macos-latest)" and .conclusion == "cancelled"
+                         and (.runner_name // "") == "" and (.steps | length) == 0
+                      then "nomac \(.name)" else "bad \(.name): \(.conclusion)" end') \
+                  && [ -n "$bad" ] && ! grep -v '^nomac ' <<< "$bad"; then
+                echo "::warning::released without a test on macOS, GitHub had no Mac for: $(sed 's/^nomac //' <<< "$bad" | paste -sd, -)"
+                exit 0
+              fi
               echo "::error::test run $id ended $conclusion: https://github.com/$GITHUB_REPOSITORY/actions/runs/$id"
               exit 1
             fi
@@ -80,6 +92,8 @@ jobs:
 
   build:
     runs-on: ubuntu-latest
+    outputs:
+      mac: ${{ steps.mac.outputs.wheel }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -108,6 +122,8 @@ jobs:
       # The plain wheel stays, for what no wheel below fits (musl, an older glibc).
       - name: Add one wheel per platform with the FreeRDP client inside
         run: uv run --no-project python scripts/bundle_client.py dist/rdp_kit_client-*-any.whl
+      - run: echo "wheel=$(ls dist/*-macosx_*.whl > /dev/null 2>&1 && echo yes || echo no)" >> "$GITHUB_OUTPUT"
+        id: mac
       - uses: actions/upload-artifact@v6
         with:
           name: dist
@@ -156,6 +172,7 @@ jobs:
   # release was dropped), so publish does not wait for this job but for `mac`, below.
   smoke-mac:
     needs: build
+    if: needs.build.outputs.mac == 'yes'  # no: this kit release has no Mac files
     runs-on: macos-latest
     steps: *smoke
 
@@ -176,6 +193,7 @@ jobs:
             echo "smoke-mac: ${state:-not read}"
             case "$state" in
               "completed success") exit 0 ;;
+              "completed skipped") echo "::warning::this release has no wheel for the Mac"; exit 0 ;;
               "completed cancelled") echo "::warning::no Mac from GitHub: the macOS wheel was not checked here"; exit 0 ;;
               completed*) echo "::error::smoke-mac ended: $state"; exit 1 ;;
               in_progress*) ;;
@@ -200,6 +218,15 @@ jobs:
         with:
           name: dist
           path: dist/
+      - name: A release without the Mac's wheel leaves its users the version before
+        # the plain wheel and the source fit a Mac too: uv and pip would take them, and a Mac would
+        # get this version without a client. Both stay out until the Mac's wheel can come with them.
+        run: |
+          if ! ls dist/*-macosx_*.whl > /dev/null 2>&1; then
+            rm dist/*-any.whl dist/*.tar.gz
+            echo "::warning::no wheel for the Mac: only the Linux and Windows wheels go out"
+          fi
+          ls -l dist/
       - uses: pypa/gh-action-pypi-publish@release/v1
 
   # After PyPI, so a release page never shows a version pip cannot get.
@@ -216,6 +243,15 @@ jobs:
         with:
           name: dist
           path: dist/
+      - name: A release without the Mac's wheel leaves its users the version before
+        # the plain wheel and the source fit a Mac too: uv and pip would take them, and a Mac would
+        # get this version without a client. Both stay out until the Mac's wheel can come with them.
+        run: |
+          if ! ls dist/*-macosx_*.whl > /dev/null 2>&1; then
+            rm dist/*-any.whl dist/*.tar.gz
+            echo "::warning::no wheel for the Mac: only the Linux and Windows wheels go out"
+          fi
+          ls -l dist/
       - env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
