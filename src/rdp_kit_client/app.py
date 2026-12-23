@@ -200,6 +200,9 @@ BAD_PASSWORD = {132, 134, 154, 159}
 # account's right to Remote Desktop, not only the password, so the window says
 # so and asks for nothing (the PO, B1).
 REFUSED_LOGIN = {9, 144}
+# Client exit code for a server that offers no TLS (ERRCONNECT_NO_SAFE_ENCRYPTION): the client
+# stops there, before the password. /sec:rdp in the extra arguments allows the old encryption.
+NO_SAFE_ENCRYPTION = 163
 SUPERVISE = str(Path(__file__).with_name("supervise.py"))
 
 
@@ -3920,6 +3923,12 @@ class App(ttk.Frame):
         if password is not None:
             self._launch(name, v, password)
 
+    def _no_safe_encryption(self, session: Session):
+        """Only the old, unsafe encryption was offered: say so. The password never left, so it
+        stays as it is; no new try, and the window adds nothing by itself."""
+        self._log(f"{session.name}: no safe encryption with this server")
+        messagebox.showerror(NAME, f"{session.name}\n\n{tr(i18n.NO_SAFE_ENCRYPTION)}")
+
     def _refused(self, session: Session):
         """The server refused the login: say what to check, then show that connection
         with the cursor in its user name, where the fix most often is. No password
@@ -3991,6 +4000,8 @@ class App(ttk.Frame):
                         self.after_idle(self._rejected, session)
                     elif session.code in REFUSED_LOGIN and not session.stopping:
                         self.after_idle(self._refused, session)
+                    elif session.code == NO_SAFE_ENCRYPTION and not session.stopping:
+                        self.after_idle(self._no_safe_encryption, session)
         except queue.Empty:
             pass
         for done in self.keyring.finished():

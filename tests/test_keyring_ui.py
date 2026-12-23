@@ -249,6 +249,30 @@ def test_a_refused_login_says_what_to_check_and_asks_nothing(make_ui, fake_clien
     assert memory_keyring.items == {credentials.key(LAB): "old"}  # nothing deleted
 
 
+def test_no_safe_encryption_is_said_and_changes_nothing(make_ui, fake_client, memory_keyring,
+                                                        monkeypatch):
+    """The client stops with 163 before the password: the PO's message, once; no password box, no
+    new try, the saved password and the connection's extra arguments stay as they are."""
+    memory_keyring.set_password(*credentials.key(LAB), "old")
+    monkeypatch.setenv("FAKE_REJECT", "old")
+    monkeypatch.setenv("FAKE_REJECT_CODE", "163")
+    asked, errors = [], []
+    monkeypatch.setattr(app, "ask_password", prompt(None, asked))
+    monkeypatch.setattr(app.messagebox, "showerror", lambda title, text: errors.append(text))
+    ui = make_ui()
+    fill(ui, "lab")
+    extra = ui.vars["extra"].get()
+    assert "/p:old" in connect(ui, fake_client)
+    pump(ui, lambda: errors)
+    for _ in range(10):
+        ui.root.update()
+    assert errors == [f"lab\n\n{i18n.NO_SAFE_ENCRYPTION}"]
+    assert asked == [] and log_text(ui).count("exited with code") == 1
+    assert "no safe encryption with this server" in log_text(ui)
+    assert ui.vars["extra"].get() == extra and "/sec" not in extra
+    assert memory_keyring.items == {credentials.key(LAB): "old"}
+
+
 def test_a_locked_account_is_not_asked_again(make_ui, fake_client, memory_keyring, monkeypatch):
     memory_keyring.set_password(*credentials.key(LAB), "old")
     monkeypatch.setenv("FAKE_REJECT", "old")

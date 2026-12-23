@@ -109,6 +109,13 @@ REFUSED_LOGIN = ("The server refused the login. Check the user name and password
                  "this account may use Remote Desktop on that computer. On a Mac, use the "
                  "short name of the account whose screen is shared.")
 
+# the PO's words for a server without TLS (no-safe-encryption.v1.md): the server alone is not
+# blamed, as somebody in between may have changed its answer
+NO_SAFE_ENCRYPTION = (
+    "No safe encryption with this server: it is very old, or somebody in between is interfering. "
+    "Your password was not sent. Only if you know that the server is very old and you trust the "
+    "network, add /sec:rdp to \"Extra arguments\" of this connection.")
+
 # On Linux, a Tk without Xft (uv's python-build-standalone) draws with X core fonts, which have no
 # Chinese or Japanese: picked there, the window can't show them. The line says how to start the
 # client with the system's Python, whose Tk has Xft (the PO, drafts/client-cjk-tk-hint.v1.md):
@@ -495,6 +502,8 @@ TEXTS = {
         "{name}: values must not contain line breaks.": "{name}：值里不能有换行。",
         "The server did not accept the password for {user} on {name}.\nTry another one:":
             "服务器没有接受 {name} 上 {user} 的密码。\n请换一个试试：",
+        NO_SAFE_ENCRYPTION:
+            "无法与这台服务器建立安全的加密：它可能非常旧，也可能有人在中间干扰。你的密码没有发送。只有当你确定这台服务器非常旧，并且信任所在的网络时，才在此连接的“额外参数”中加入 /sec:rdp。",
         REFUSED_LOGIN:
             "服务器拒绝了登录。请检查用户名和密码，并确认这个账户在那台电脑上可以使用远程桌面。如果是 Mac，请使用被共享屏幕的那个账户的短名称。",
         "{count} session(s) still running. Close them and quit?":
@@ -942,6 +951,8 @@ TEXTS = {
         "{name}: values must not contain line breaks.": "{name}: 値に改行を含めることはできません。",
         "The server did not accept the password for {user} on {name}.\nTry another one:":
             "サーバーは {name} の {user} のパスワードを受け付けませんでした。\n別のパスワードを試してください:",
+        NO_SAFE_ENCRYPTION:
+            "このサーバーとは安全な暗号化ができません。サーバーが非常に古いか、途中で誰かが妨害している可能性があります。パスワードは送信していません。サーバーが非常に古いとわかっていて、ネットワークを信頼できる場合に限り、この接続の「追加の引数」に /sec:rdp を追加してください。",
         REFUSED_LOGIN:
             "サーバーがログインを拒否しました。ユーザー名とパスワード、そしてこのアカウントがそのコンピューターでリモート デスクトップを使えるかを確認してください。Mac の場合は、画面を共有しているアカウントの短い名前を使ってください。",
         "{count} session(s) still running. Close them and quit?":
@@ -1390,6 +1401,8 @@ TEXTS = {
             "{name} : les valeurs ne doivent pas contenir de saut de ligne.",
         "The server did not accept the password for {user} on {name}.\nTry another one:":
             "Le serveur n'a pas accepté le mot de passe de {user} sur {name}.\nEssayez-en un autre :",
+        NO_SAFE_ENCRYPTION:
+            "Pas de chiffrement sûr avec ce serveur : il est très ancien, ou quelqu’un intervient entre vous et lui. Votre mot de passe n’a pas été envoyé. Seulement si vous savez que le serveur est très ancien et que vous faites confiance au réseau, ajoutez /sec:rdp aux « Arguments supplémentaires » de cette connexion.",
         REFUSED_LOGIN:
             "Le serveur a refusé la connexion. Vérifiez le nom d’utilisateur et le mot de passe, et que ce compte peut utiliser le Bureau à distance sur cet ordinateur. Sur un Mac, utilisez le nom court du compte dont l’écran est partagé.",
         "{count} session(s) still running. Close them and quit?":
