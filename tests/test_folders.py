@@ -41,9 +41,14 @@ def test_drive_args():
                (True, "C:\\Users\\me\\Bob's, files\\"), (True, 'C:\\bad"name'), (True, "D:\\")]
     args, named = folders.drive_args(entries, exists=lambda path: True)
     assert args == ["/drive:Projects,/home/me/Projects", "/drive:Projects-2,/x/Projects",
-                    "/drive:Bob_s_ files,\"C:\\Users\\me\\Bob's, files\"", "/drive:D,D:\\"]
+                    "/drive:Bob_s_ files,\"C:\\Users\\me\\Bob's, files\"", "/drive:D,D:/"]
     assert named == [("Projects", "/home/me/Projects"), ("Projects-2", "/x/Projects"),
                      ("Bob_s_ files", "C:\\Users\\me\\Bob's, files\\"), ("D", "D:\\")]
+    # no argument ends in a backslash: the client would stop with "Command line parsing failed"
+    more = [(True, p) for p in ("D:\\", "E:\\data\\", "\\\\server\\share\\", "\\\\server\\share")]
+    assert folders.drive_args(more, exists=lambda path: True)[0] == [
+        "/drive:D,D:/", "/drive:data,E:\\data", "/drive:server_share,\\\\server\\share",
+        "/drive:server_share-2,\\\\server\\share"]
     assert not folders.sendable('C:\\bad"name') and folders.sendable("C:\\ok")
 
 

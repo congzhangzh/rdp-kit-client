@@ -108,6 +108,11 @@ def drive_args(entries: list[tuple[bool, str]], exists=os.path.isdir
             # quoted; a trailing backslash would escape the closing quote ("D:\a,b\"), and
             # such a path is never a drive's root (that has no comma or apostrophe)
             value = '"' + path.rstrip("\\/") + '"'
+        elif path.endswith("\\") and PureWindowsPath(path).drive:
+            # the client reads a backslash at the end as an escape and stops ("D:\", a whole
+            # drive): a folder goes without it, and Windows takes "D:/" for a drive's root
+            value = path.rstrip("\\")
+            value += "/" if value.endswith(":") else ""
         else:
             value = path
         args.append(f"/drive:{name},{value}")
