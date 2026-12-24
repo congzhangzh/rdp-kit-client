@@ -5,6 +5,36 @@ Before a tag, rename "Unreleased" to that version: a release without its section
 before anything is published. The window shows these notes under *About*.
 Releases before 2026-11-07 had `0.x` tags; their sections keep those versions, with the date.
 
+## 20261224.1
+
+- **Security: please update the app, and our server too.** On a network you don't trust, somebody between you and the server
+  could make the app connect without modern encryption and read your password, without any question on your screen. Now the
+  app refuses and says why. Earlier releases are affected; connections over SSH or a private network (VPN) are not. We
+  know of nobody who used it. If you connected over a network you don't trust, change that password. If you
+  can't update a computer yet, add `/sec:rdp:off` to the connection's extra arguments there (tried with the Linux app, and with
+  the Windows app in Wine).
+- **Servers without modern encryption are refused now, Ubuntu 24.04's own xrdp too.** As Ubuntu 24.04 installs it, xrdp can't
+  read its own key and offers only the old encryption. The app says so in a window with the two commands to run on that
+  computer, and a button copies them: `sudo usermod -aG ssl-cert xrdp`, then `sudo systemctl restart xrdp`. After that the app
+  connects without any option. The xrdp of Debian 13, Ubuntu 26.04, Fedora 44 and AlmaLinux 9 connects with modern
+  encryption as it is. For a very old server that knows nothing better: only if you know it and trust the network, add `/sec:rdp` to the
+  connection's extra arguments.
+- Windows, shared folders: we closed a gap in the check that keeps a server inside the folder you share.
+- Fixed: the app could close right at its start. It was rare, and earlier releases did it too.
+- **Known, shared folders on our Linux server: files can be lost.** `rmdir` in the session on a shared folder that isn't empty
+  deletes what is in it, on your own computer, instead of refusing. Git does this by itself, for example at a
+  `git checkout`. `rm -r` also follows a link to another folder and deletes the files there, even outside the shared folder.
+  Earlier releases do both as well. Until the next release, don't use Git or `rmdir` inside a shared folder, don't delete
+  folders there that contain links, and share only what you have a copy of.
+- Known: the Windows app copies text and pictures between your computer and the session, but no files yet; the Linux app copies
+  files. On Linux with PulseAudio the sound can still be about 1.4 s behind from the start, when the computer's sound output
+  was asleep as you connected.
+- How to update: `uvx rdp-kit-client@latest`; if you installed the app, `uv tool install rdp-kit-client@latest`. Without
+  `@latest` an installed app stays at its old version. Linux and Windows only: GitHub had no Mac free when this version was
+  built. On a Mac you keep getting the version before; connect there only over SSH, a VPN or a network you trust until the new one is
+  here.
+- Under the hood: the bundled client is FreeRDP 20261224.1 (rdp-release-kit 20261224.1).
+
 ## 20261223.2
 
 - The window keeps the size you give it. When you tiled it to half the screen, stretched it or dragged its corner, it could
