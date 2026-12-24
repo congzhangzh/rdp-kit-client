@@ -52,10 +52,11 @@ SAID = {
     "unknown-server": "This server doesn't know this choice and decides about the screens itself.",
     "unknown-answer": "",
 }
-# the ticks can't be honoured (the product owner's words, B4); "Screens" is the top bar's own word
+# the ticks can't be honoured (the product owner's words). Linux has the round button with its panel,
+# the other systems still the bar at the top: both are named
 TICKS_UNUSED = ("This server can't show only the screens you ticked, so all of them are shown. To "
-                "look at one, clear the ticks in Screens to show, connect again, and use Screens "
-                "in the session's top bar.")
+                "look at one, clear the ticks in Screens to show, connect again, and pick the "
+                "screen during the session: in the round button's panel, or in the bar at the top.")
 TICKS_SHOWN = "shown"
 TICKS_WORDS = ("refused", "missing", TICKS_SHOWN)
 _TICKS = re.compile(r"(?:^|\]: )screens to show: ([a-z-]+)\s*$")
