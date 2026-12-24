@@ -5,6 +5,21 @@ Before a tag, rename "Unreleased" to that version: a release without its section
 before anything is published. The window shows these notes under *About*.
 Releases before 2026-11-07 had `0.x` tags; their sections keep those versions, with the date.
 
+## 20261224.2
+
+- **Shared folders: please update the app on every computer you share folders from.** A session could delete files on your own computer
+  that it shouldn't: everything in a folder that wasn't empty, and the files behind a link to another folder, even outside the
+  shared one. Both are refused now. For now the session can't delete a file
+  through such a link, nor the link itself or the folder that holds it; do that on your own computer.
+- Known: a shared folder can look empty and still say "Directory not empty", when it holds a link whose target is gone. Delete that
+  folder on your own computer.
+- Known, Windows: on a shared folder a file that was just renamed can't be opened for a moment, so making a Git repository there
+  can fail now and then with "Permission denied". Run the command again. No file is lost.
+- How to update: `uvx rdp-kit-client@latest`; if you installed the app, `uv tool install rdp-kit-client@latest`.
+- If you haven't installed 20261224.1 yet: this version brings its security repairs too.
+- Linux and Windows only: GitHub had no Mac free when this version was built. On a Mac you keep getting the version before; connect there only over SSH, a VPN or a
+  network you trust until the new one is here.
+
 ## 20261224.1
 
 - **Security: please update the app, and our server too.** On a network you don't trust, somebody between you and the server
