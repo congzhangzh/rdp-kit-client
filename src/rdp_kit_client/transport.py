@@ -1,4 +1,4 @@
-"""How to reach the server: one choice, four values (Boss Cong, 2026-12-13: "a force mode that
+"""How to reach the server: one choice, four values (the owner, 2026-12-13: "a force mode that
 quic only / tcp+udp / tcp only, easy debug and easy understand it").
 
 | Mode    | What the client does                                        | If it can't            |

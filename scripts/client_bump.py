@@ -10,10 +10,10 @@ reaches rdp-kit-client without a person.
 
 A bump commit touches client.lock and, in RELEASE_NOTES.md, only the Unreleased
 heading and its bump line. "Client-only" means every commit since the last dated
-tag is one: then the bump publishes itself (聪哥, 2026-11-15); anything else since
+tag is one: then the bump publishes itself (the owner, 2026-11-15); anything else since
 the tag waits for his go. Standard library only.
 
-One number (Boss Cong, 2026-12-13): rdp-kit-client carries the number of the kit release
+One number (the owner, 2026-12-13): rdp-kit-client carries the number of the kit release
 whose client it bundles (client.lock's "# release" line), so "kit 20261213.2" and
 rdp-kit-client 20261213.2 are one thing. No .postN (the owner, 2026-12-13: "don't use
 something like .post1"): a change of the app alone waits for the next kit release. Before

@@ -144,7 +144,7 @@ OWN_RELEASE = re.compile(r"^(\d{8}\.\d+)$")
 
 
 def kit_release(version: str, folder: Path = OWN_CLIENT) -> str | None:
-    """The kit release this rdp-kit-client is (one number, Boss Cong 2026-12-13: 20261213.2 is kit
+    """The kit release this rdp-kit-client is (one number, the owner 2026-12-13: 20261213.2 is kit
     20261213.2): KIT_RELEASE beside the client it bundles, which a wheel carries; else its
     own version (the kit's own pack carries no client and pins this version). None for a version that is no
     release (a source checkout's 0.0.0, a .dev build)."""
