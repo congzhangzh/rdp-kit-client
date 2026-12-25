@@ -25,17 +25,15 @@ def test_each_mode_is_sent_as_it_is_and_nothing_else(mode):
     assert not any(":off" in a or a.startswith("-") for a in about_transport(args))
 
 
-@pytest.mark.parametrize("mode, reconnects", [
-    ("auto", True), ("tcp+udp", True), ("quic", False), ("tcp", False)])
-def test_reconnect_where_rdp_udp_may_carry_channels(mode, reconnects):
-    """A dead RDP-UDP path ends the connection; the client comes back by itself. QUIC only and
-    TCP only never use RDP-UDP. -auto-reconnect in the extra arguments still comes after it."""
+@pytest.mark.parametrize("mode", transport.MODES)
+def test_every_mode_reconnects(mode):
+    """A line that is cut ends the connection; the client comes back by itself, whatever the
+    transport. -auto-reconnect in the extra arguments still comes after it."""
     args = build_args({"host": "h", "transport": mode}, "")
-    assert ("+auto-reconnect" in args) is reconnects
-    if reconnects:
-        assert args.index("+auto-reconnect") == args.index(f"/transport:{mode}") + 1
-        off = build_args({"host": "h", "transport": mode, "extra": "-auto-reconnect"}, "")
-        assert off.index("-auto-reconnect") > off.index("+auto-reconnect")
+    assert args.count("+auto-reconnect") == 1
+    assert args.index("+auto-reconnect") == args.index(f"/transport:{mode}") + 1
+    off = build_args({"host": "h", "transport": mode, "extra": "-auto-reconnect"}, "")
+    assert off.index("-auto-reconnect") > off.index("+auto-reconnect")
 
 
 def test_a_client_from_before_transport_gets_nothing():

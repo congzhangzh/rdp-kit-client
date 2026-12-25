@@ -31,9 +31,10 @@ DEFAULT = AUTO
 # the list shows these, translated; the form and the saved file keep the mode itself
 LABELS = {AUTO: "Auto", QUIC: "QUIC only", TCP_UDP: "TCP + UDP", TCP: "TCP only"}
 ARG = "/transport:"  # also what the client's /help names when it knows the option
-# a dead RDP-UDP path ends the connection (the channels on it have no way back to TCP,
-# [MS-RDPEDYC] Soft-Sync); the client comes back by itself and the desktop stays. Not about
-# the transport itself: -auto-reconnect in the extra arguments, which come last, turns it off.
+# a line that is cut ends the connection, with every transport (over RDP-UDP a dead UDP path is
+# enough: the channels on it have no way back to TCP, [MS-RDPEDYC] Soft-Sync); the client comes
+# back by itself and the desktop stays. Not about the transport itself: -auto-reconnect in the
+# extra arguments, which come last, turns it off.
 RECONNECT_ARG = "+auto-reconnect"
 QUIC_BUILT = "WITH_QUIC=ON"
 UDP_BUILT = "WITH_RDPEUDP=ON"
@@ -70,12 +71,12 @@ def old_ticks(v: dict) -> str | None:
 
 
 def args(mode: str, knows: bool) -> list[str]:
-    """What the client gets for a mode: /transport:<mode>, plus +auto-reconnect where RDP-UDP
-    may carry channels (auto, tcp+udp). knows: False for a client whose /help does not name
-    /transport, which then gets nothing (only ever for auto: Connect refuses the others)."""
+    """What the client gets for a mode: /transport:<mode> and +auto-reconnect, the same for all
+    four. knows: False for a client whose /help does not name /transport, which then gets
+    nothing (only ever for auto: Connect refuses the others)."""
     if not knows:
         return []
-    return [ARG + mode] + ([RECONNECT_ARG] if mode in (AUTO, TCP_UDP) else [])
+    return [ARG + mode, RECONNECT_ARG]
 
 
 def built(buildconfig: str | None, flag: str) -> bool | None:

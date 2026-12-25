@@ -1450,7 +1450,7 @@ def test_transport_is_one_choice_saved_per_connection(make_ui, fake_client, monk
     assert again._launch("lab", again._form(), "s3cret!") is True
     pump(again, fake_client.exists)
     assert about_transport(sent(fake_client)) == ["/transport:quic"]
-    assert "+auto-reconnect" not in sent(fake_client)
+    assert "+auto-reconnect" in sent(fake_client)
 
 
 @pytest.mark.parametrize("ticks, mode, shown, said", [
