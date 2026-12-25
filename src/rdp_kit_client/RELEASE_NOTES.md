@@ -5,6 +5,12 @@ Before a tag, rename "Unreleased" to that version: a release without its section
 before anything is published. The window shows these notes under *About*.
 Releases before 2026-11-07 had `0.x` tags; their sections keep those versions, with the date.
 
+## 20261225.8
+
+- When the server ends the session just while the app is sending something, the app now still reads why, if the reason has already arrived. Before, it could take that for a lost connection.
+- The rest of this version is in the web page and the Linux server.
+- How to update: `uvx rdp-kit-client@latest`; if you installed it, `uv tool install rdp-kit-client@latest`.
+
 ## 20261225.7
 
 - Linux: when the connection is lost, the app says so, tries again by itself and tells you when it's back. Stop, Connect again and Close are your buttons. What you type meanwhile isn't sent.
