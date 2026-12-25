@@ -5,6 +5,12 @@ Before a tag, rename "Unreleased" to that version: a release without its section
 before anything is published. The window shows these notes under *About*.
 Releases before 2026-11-07 had `0.x` tags; their sections keep those versions, with the date.
 
+## 20261225.5
+
+- Linux, Wayland: the app needs the program zenity to ask you about a server's changed certificate. Without zenity it only said that the connection failed, not why; now it says what is missing.
+- How to update: `uvx rdp-kit-client@latest`; if you installed it, `uv tool install rdp-kit-client@latest`.
+- Linux and Windows only: GitHub had no Mac free when this version was built. On a Mac you keep getting the version before.
+
 ## 20261225.4
 
 - Linux: Cancel at a changed certificate after a lost connection ends the app. Before, it asked again and again.
