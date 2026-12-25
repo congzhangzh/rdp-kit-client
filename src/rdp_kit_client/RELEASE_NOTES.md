@@ -5,6 +5,17 @@ Before a tag, rename "Unreleased" to that version: a release without its section
 before anything is published. The window shows these notes under *About*.
 Releases before 2026-11-07 had `0.x` tags; their sections keep those versions, with the date.
 
+## 20261225.7
+
+- Linux: when the connection is lost, the app says so, tries again by itself and tells you when it's back. Stop, Connect again and Close are your buttons. What you type meanwhile isn't sent.
+- Linux: if the server says that it refuses the login while the app connects again, the app stops after one login and tells you that the login failed.
+- Linux: the app asks about a server's certificate in a window of its own; on Wayland it no longer needs the program zenity for this. "Trust once" lasts until you close the app.
+- Linux: "Slow connection" no longer appears by mistake after a short break.
+- Known, Linux: right after a short break, letters can arrive a second or two late, once and in order.
+- Known: if the line breaks while a key is down, the desktop can go on typing that key until the line is back.
+- The lines and the certificate window aren't in the Windows and Mac apps yet.
+- How to update: `uvx rdp-kit-client@latest`; if you installed it, `uv tool install rdp-kit-client@latest`.
+
 ## 20261225.6
 
 - No change in the app. What is new in this version is in the web page and the Linux server.
