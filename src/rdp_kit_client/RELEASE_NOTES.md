@@ -5,6 +5,12 @@ Before a tag, rename "Unreleased" to that version: a release without its section
 before anything is published. The window shows these notes under *About*.
 Releases before 2026-11-07 had `0.x` tags; their sections keep those versions, with the date.
 
+## 20261225.1
+
+- Seven safety repairs from the FreeRDP project, for example for logins through a gateway or with a smart card, for shared folders and for the moment of disconnecting. They are a precaution: we know of nobody who used such a fault.
+- Known, Linux, Wayland in full screen: on our small test desktop the mouse doesn't click after some starts, and the picture is then 12 pixels short; the keyboard works. Released apps have it too. GNOME 51 and KDE Plasma 6.8.4: right in ten starts out of ten each. Starting the app again can help.
+- How to update: `uvx rdp-kit-client@latest`; if you installed it, `uv tool install rdp-kit-client@latest`.
+
 ## 20261224.2
 
 - **Shared folders: please update the app on every computer you share folders from.** A session could delete files on your own computer
