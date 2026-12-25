@@ -5,6 +5,17 @@ Before a tag, rename "Unreleased" to that version: a release without its section
 before anything is published. The window shows these notes under *About*.
 Releases before 2026-11-07 had `0.x` tags; their sections keep those versions, with the date.
 
+## 20261225.2
+
+- Linux: a round button on the right edge opens a panel over the picture, in place of the bar at the top; Ctrl+Alt+0 opens it too, also when the button is hidden. `/sdl-topbar` still works.
+- Linux: when you leave full screen for the first time, you see the whole picture and the title bar, and you can drag the window to any size. Before, the lowest part of the picture could be cut off.
+- Linux: with PulseAudio the sound no longer stays behind the picture. A long first sound skips about 1.2 seconds once, after its third second, and is then in time.
+- Linux, Wayland: on our small test desktop some starts in full screen lost the mouse and a strip of the picture; now all 21 starts we measured there were right.
+- Linux, Wayland: when you connected or the connection came back while your mouse was beside the window, the remote pointer could jump to the top left corner; we saw this only on our small test desktop, and there it now stays where it was.
+- Known, Linux: the button is back at its place at the next start, also when you had moved or hidden it, and the panel is in English only.
+- How to update: `uvx rdp-kit-client@latest`; if you installed it, `uv tool install rdp-kit-client@latest`.
+- Linux and Windows only: GitHub had no Mac free when this version was built. On a Mac you keep getting the version before.
+
 ## 20261225.1
 
 - Seven safety repairs from the FreeRDP project, for example for logins through a gateway or with a smart card, for shared folders and for the moment of disconnecting. They are a precaution: we know of nobody who used such a fault.
