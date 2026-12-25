@@ -5,6 +5,12 @@ Before a tag, rename "Unreleased" to that version: a release without its section
 before anything is published. The window shows these notes under *About*.
 Releases before 2026-11-07 had `0.x` tags; their sections keep those versions, with the date.
 
+## 20261225.3
+
+- Linux, X11 without a compositor: after another window covered the session and went away, the session's picture is back at once. Before, a piece of the other window stayed until the remote picture changed there.
+- How to update: `uvx rdp-kit-client@latest`; if you installed it, `uv tool install rdp-kit-client@latest`.
+- Linux and Windows only: GitHub had no Mac free when this version was built. On a Mac you keep getting the version before.
+
 ## 20261225.2
 
 - Linux: a round button on the right edge opens a panel over the picture, in place of the bar at the top; Ctrl+Alt+0 opens it too, also when the button is hidden. `/sdl-topbar` still works.
