@@ -154,7 +154,7 @@ def test_an_archive_without_a_client_stops_the_build(tmp_path):
 def test_the_lock_names_one_client_for_every_platform():
     lock = bundle_client.read_lock()
     ends = [e for e in bundle_client.PLATFORMS.values()
-            if e != bundle_client.MAC or any(n.endswith(e) for n in lock)]  # it may lack the Mac's
+            if e == bundle_client.MUST or any(n.endswith(e) for n in lock)]  # it may lack any other
     for end in ends:
         assert sum(name.endswith(end) for name in lock) == 1
     assert len(lock) == len(ends)
@@ -217,9 +217,10 @@ def test_pin_takes_one_client_per_wheel_and_no_intel_mac(tmp_path, monkeypatch, 
     assert lock.read_text(encoding="utf-8").startswith("# head\n\n")
 
 
-def test_pin_goes_on_without_the_mac_only(tmp_path, monkeypatch, capsys):
-    """GitHub had no Mac: the kit release has no Mac file. The lock then lacks it, no wheel is
-    made for it, and the others are made as ever. Any other missing file stops the pin."""
+def test_pin_goes_on_without_any_system_but_linux_x86_64(tmp_path, monkeypatch, capsys):
+    """The kit had no machine for a system, or it failed there: the kit release has no file of
+    it. The lock then lacks it, no wheel is made for it, and the others are made as ever. Only
+    Linux x86_64's missing file stops the pin."""
     ends = list(bundle_client.PLATFORMS.values())
     sha = bundle_client.hashlib.sha256(b"x").hexdigest()
     lock = tmp_path / "client.lock"
@@ -227,20 +228,29 @@ def test_pin_goes_on_without_the_mac_only(tmp_path, monkeypatch, capsys):
 
     def release_without(missing):
         lock.write_text("# head\n\n# release 1\n", encoding="utf-8")
-        sums = "".join(f"{sha}  sdl3-freerdp-20261223.2-{e}\n" for e in ends if e != missing)
+        sums = "".join(f"{sha}  sdl3-freerdp-20261223.2-{e}\n" for e in ends if e not in missing)
         monkeypatch.setattr(bundle_client, "fetch", lambda url: sums.encode())
 
-    for missing in ends:
-        if missing != bundle_client.MAC:
-            release_without(missing)
-            with pytest.raises(SystemExit, match="has 4 clients, not 5"):
-                bundle_client.pin("20261223.2", "20261223.2")
-    release_without(bundle_client.MAC)
-    bundle_client.pin("20261223.2", "20261223.2")
-    assert "no client for the Mac" in capsys.readouterr().out
-    names = bundle_client.read_lock(lock)
-    assert len(names) == len(ends) - 1 and not any("macos" in n for n in names)
+    release_without([bundle_client.MUST])
+    with pytest.raises(SystemExit, match="not one client for linux-x86_64"):
+        bundle_client.pin("20261223.2", "20261223.2")
 
+    optional = {tag: end for tag, end in bundle_client.PLATFORMS.items() if end != bundle_client.MUST}
+    assert len(optional) == len(ends) - 1
+    read_lock = bundle_client.read_lock
+    for gone in [[tag] for tag in optional] + [list(optional)]:
+        files = [optional[tag] for tag in gone]
+        release_without(files)
+        bundle_client.pin("20261223.2", "20261223.2")
+        said = capsys.readouterr().out
+        assert all(f"no client for {end}" in said for end in files)
+        names = read_lock(lock)
+        assert len(names) == len(ends) - len(gone)
+        assert not any(n.endswith(end) for n in names for end in files)
+        assert_wheels_without(gone, names, tmp_path, monkeypatch)
+
+
+def assert_wheels_without(gone, names, tmp_path, monkeypatch):
     made = []
     monkeypatch.setattr(bundle_client, "read_lock", lambda: names)
     monkeypatch.setattr(bundle_client, "lock_release", lambda: "20261223.2")
@@ -250,4 +260,4 @@ def test_pin_goes_on_without_the_mac_only(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(bundle_client, "bundle", lambda w, tag, files, out: made.append(tag) or wheel)
     monkeypatch.setattr(sys, "argv", ["bundle_client.py", str(wheel)])
     bundle_client.main()
-    assert made == [t for t in bundle_client.PLATFORMS if not t.startswith("macosx")]
+    assert made == [t for t in bundle_client.PLATFORMS if t not in gone]
