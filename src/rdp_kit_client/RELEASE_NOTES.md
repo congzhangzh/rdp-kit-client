@@ -5,6 +5,12 @@ Before a tag, rename "Unreleased" to that version: a release without its section
 before anything is published. The window shows these notes under *About*.
 Releases before 2026-11-07 had `0.x` tags; their sections keep those versions, with the date.
 
+## 20261226.3
+
+- Linux: after a change of the network, a new Wi-Fi for example, the desktop is back 0.9 to 1.5 seconds after the computer has its new address, over TCP and QUIC. Before, it took 6 to 13 seconds. Letters typed in the first second can be lost; none comes later or twice.
+- Not faster yet: through a VPN, an SSH tunnel, a gateway or a proxy, when the computer keeps its address although the network is gone, and on Windows and Mac.
+- How to update: `uvx rdp-kit-client@latest`; if you installed it, `uv tool install rdp-kit-client@latest`.
+
 ## 20261226.2
 
 - In the black bars beside the picture, the mouse now stays at the picture's nearest edge; clicking, dragging and the wheel work there. Before, in the bar above or to the left, the pointer jumped to the opposite edge, and clicks went there too. Tested on Linux, not on Windows and Mac.
