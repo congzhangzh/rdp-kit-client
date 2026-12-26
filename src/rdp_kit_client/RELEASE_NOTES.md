@@ -5,6 +5,12 @@ Before a tag, rename "Unreleased" to that version: a release without its section
 before anything is published. The window shows these notes under *About*.
 Releases before 2026-11-07 had `0.x` tags; their sections keep those versions, with the date.
 
+## 20261226.2
+
+- In the black bars beside the picture, the mouse now stays at the picture's nearest edge; clicking, dragging and the wheel work there. Before, in the bar above or to the left, the pointer jumped to the opposite edge, and clicks went there too. Tested on Linux, not on Windows and Mac.
+- Tests changed: `tests/test_bundle_client.py`, two tests. Before, any missing file except the Mac's stopped this package; now only a missing Linux x86_64 file does. A system whose file is missing keeps the version before.
+- How to update: `uvx rdp-kit-client@latest`; if you installed it, `uv tool install rdp-kit-client@latest`.
+
 ## 20261226.1
 
 - When a server takes the login and hangs up without a reason, the app no longer logs in again without an end: once at a first connection, at most 3 times for a lost session. Then it tells you, and the window stays until you close it.
