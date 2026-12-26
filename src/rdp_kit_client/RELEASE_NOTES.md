@@ -5,6 +5,11 @@ Before a tag, rename "Unreleased" to that version: a release without its section
 before anything is published. The window shows these notes under *About*.
 Releases before 2026-11-07 had `0.x` tags; their sections keep those versions, with the date.
 
+## 20261226.4
+
+- No change in the app. What is new in this version is in the Linux server.
+- How to update: `uvx rdp-kit-client@latest`; if you installed it, `uv tool install rdp-kit-client@latest`.
+
 ## 20261226.3
 
 - Linux: after a change of the network, a new Wi-Fi for example, the desktop is back 0.9 to 1.5 seconds after the computer has its new address, over TCP and QUIC. Before, it took 6 to 13 seconds. Letters typed in the first second can be lost; none comes later or twice.
