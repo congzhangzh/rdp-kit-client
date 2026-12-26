@@ -5,6 +5,15 @@ Before a tag, rename "Unreleased" to that version: a release without its section
 before anything is published. The window shows these notes under *About*.
 Releases before 2026-11-07 had `0.x` tags; their sections keep those versions, with the date.
 
+## 20261226.1
+
+- When a server takes the login and hangs up without a reason, the app no longer logs in again without an end: once at a first connection, at most 3 times for a lost session. Then it tells you, and the window stays until you close it.
+- If the line breaks again within 10 seconds of coming back, the app waits before the next try: 2 seconds, then 4, 8 and 10. That's so since 20261225.7.
+- The app now comes back by itself with every Transport; before, not with QUIC only and TCP only. If you don't want it, write `-auto-reconnect` under Extra arguments. Tested on Linux, one cut line each. Tests changed: `test_transport.py` and `test_ui.py` expected the old way.
+- Known, Windows and Mac: we haven't tried this there. If a server hangs up in the very instant of the login, the app may still try up to nine times, with pauses.
+- How to update: `uvx rdp-kit-client@latest`; if you installed it, `uv tool install rdp-kit-client@latest`.
+- Linux and Windows only: GitHub had no Mac free when this version was built. On a Mac you keep getting the version before.
+
 ## 20261225.8
 
 - When the server ends the session just while the app is sending something, the app now still reads why, if the reason has already arrived. Before, it could take that for a lost connection.
