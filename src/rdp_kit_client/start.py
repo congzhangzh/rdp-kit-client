@@ -44,7 +44,9 @@ def no_tk_message() -> str:
 
 
 USAGE = ("usage: rdp-kit-client [--version | --help]\n"
-         "Without options it opens its window: connections are made there.")
+         "       rdp-kit-client hub ...\n"
+         "Without options it opens its window: connections are made there.\n"
+         "hub: reach your computers by an ID or a name, through a hub of your own (Linux, a preview).")
 
 
 def command_line(argv: list[str]) -> tuple[int, str] | None:
@@ -84,6 +86,9 @@ def say(code: int, text: str) -> None:
 
 
 def main():
+    if sys.argv[1:2] == ["hub"]:  # in the terminal, without Tk
+        from rdp_kit_client import hub
+        sys.exit(hub.main(sys.argv[2:]))
     answer = command_line(sys.argv[1:])
     if answer is not None:
         say(*answer)

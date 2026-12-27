@@ -86,6 +86,22 @@ Auto takes the wheel's client first: it is the one this release was tested with,
 
 On Linux, the Tk in uv's Pythons draws with the X core fonts (it is built without Xft), which often lack `…` and `•`: RDP Kit Client then shows `...` and `*` instead.
 
+## Connect by an ID, through a hub of your own (Linux, a preview)
+
+```
+uvx rdp-kit-client hub join <hub> <code>       # once; <hub> is the hub's address, the code comes from there (hub invite app)
+uvx rdp-kit-client hub list                    # your computers, and which are on
+uvx rdp-kit-client hub connect <ID or name>    # the app's own options may follow, as /u:me
+```
+
+How to run the hub and make the codes: [rdp-kit-server](https://github.com/congzhangzh/rdp-kit-server).
+The first connection to a computer shows its key in the terminal and asks before anything of yours is
+sent: say yes only if it is the key that `join` printed on that computer. The app's window then asks once
+about the server's certificate; its thumbprint is not that key. Look at it too: over QUIC a dishonest hub
+could still lead the session elsewhere after the key check, and then this question is your protection. Join
+only a hub of somebody you trust. This device's key and what it knows about the computers are in the `hub` folder beside the saved
+connections; `hub leave` takes the device out of the hub.
+
 ## Passwords
 
 - **Saved in the system keyring, never in a file.** With *Remember it in the system keyring* ticked (the default), the password goes to the system's own store: Credential Manager on Windows, the Keychain on macOS, the Secret Service (GNOME Keyring, KeePassXC) or KWallet on Linux. From then on a double-click connects without asking. The connections file only keeps whether the box is ticked.
