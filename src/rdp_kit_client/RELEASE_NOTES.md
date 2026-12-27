@@ -5,6 +5,12 @@ Before a tag, rename "Unreleased" to that version: a release without its section
 before anything is published. The window shows these notes under *About*.
 Releases before 2026-11-07 had `0.x` tags; their sections keep those versions, with the date.
 
+## 20261227.2
+
+- Transport "QUIC only": when nothing answers, the message now also says what to do on a computer that was just set up: connect once with Transport "Auto".
+- With a Linux server of this version, "QUIC only" gets in after a restart or a logout too.
+- How to update: `uvx rdp-kit-client@latest`; if you installed it, `uv tool install rdp-kit-client@latest`.
+
 ## 20261227.1
 
 - New, a preview for Linux: `rdp-kit-client hub connect <ID or name>` reaches your computer through a hub of your own. How: "Connect by an ID" in the README.
