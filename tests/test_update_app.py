@@ -230,6 +230,22 @@ def test_a_session_opened_meanwhile_stays(pressable, fake_client, make_ui, monke
     ui.sessions.clear()
 
 
+def test_not_while_another_window_is_open(pressable, fake_client, make_ui, monkeypatch):
+    """Windows: asked before anything is fetched, and again before the window closes."""
+    did, folder = pressable
+    ui = make_ui()
+    others = [True]
+    monkeypatch.setattr(update, "other_window", lambda prefix: others.pop(0))
+    words = "Another window of this app is open. Close it, then press Update now."
+    now = show(ui)
+    now.invoke()
+    assert words in texts(ui.update_bar) and did == []
+    others += [False, True]
+    now.invoke()
+    pump(ui, lambda: not ui.updating)
+    assert words in texts(ui.update_bar) and did == [("prepare", NEW)] and not folder.exists()
+
+
 def test_a_failed_check_is_said_and_the_window_stays(pressable, fake_client, make_ui, monkeypatch):
     def refuse(newer):
         raise updates.Failed("wrong checksum")

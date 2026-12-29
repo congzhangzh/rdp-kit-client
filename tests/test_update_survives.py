@@ -289,6 +289,45 @@ def test_the_box_is_a_real_one(monkeypatch):
     assert shown == [("RDP Kit Client", "words")]
 
 
+# --- another window, on Windows ------------------------------------------------------------------------
+
+
+@pytest.fixture
+def held(monkeypatch, tmp_path):
+    """As on Windows: a file that another window holds open can't be removed."""
+    (tmp_path / updates.RECEIPT).write_text("", encoding="utf-8")
+    remove, open_ones = os.remove, set()
+
+    def refuse(path, *args, **kwargs):
+        if Path(path).name in open_ones:
+            raise PermissionError(13, "The process cannot access the file", str(path))
+        return remove(path, *args, **kwargs)
+
+    monkeypatch.setattr(os, "remove", refuse)
+    monkeypatch.setattr(updates, "HOLDS", True)
+    monkeypatch.setattr(update, "_mark", None)
+    return open_ones
+
+
+def test_another_window_is_seen(held, tmp_path):
+    update.mark_window(tmp_path)
+    assert not update.other_window(tmp_path)  # this one
+    other = tmp_path / "window-1.open"
+    other.write_text("", encoding="utf-8")
+    assert not update.other_window(tmp_path) and not other.exists()  # one that ended, even by a crash
+    other.write_text("", encoding="utf-8")
+    held.add(other.name)
+    assert update.other_window(tmp_path)
+    update._mark.close()
+
+
+def test_a_window_marks_itself_only_where_it_is_needed(monkeypatch, tmp_path):
+    (tmp_path / updates.RECEIPT).write_text("", encoding="utf-8")
+    monkeypatch.setattr(updates, "HOLDS", False)
+    update.mark_window(tmp_path)
+    assert not list(tmp_path.glob("window-*"))
+
+
 def test_a_receipt_with_the_paths_of_windows():
     text = r'''python = 'C:\Py\python.exe'
 entrypoints = [{ name = "a", install-path = "C:/b/a.exe" }, { name = "b", install-path = "C:\\b\\b.exe" }]'''

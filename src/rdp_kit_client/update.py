@@ -59,6 +59,33 @@ def session_runs() -> bool:
         return e.errno == errno.ETXTBSY or (sys.platform == "win32" and isinstance(e, PermissionError))
 
 
+_mark = None  # this window's own file, held open as long as it runs
+
+
+def mark_window(prefix: Path) -> None:
+    """Windows: a file that is open can't be removed there, so another window can tell that this one runs."""
+    global _mark
+    if updates.HOLDS and (prefix / updates.RECEIPT).is_file():
+        try:
+            _mark = open(prefix / f"window-{os.getpid()}.open", "w", encoding="utf-8")  # noqa: SIM115
+        except OSError:  # then the rename of the folder says it, a little later
+            pass
+
+
+def other_window(prefix: Path) -> bool:
+    """Windows: another window of this installation is open, so it can't be replaced."""
+    if updates.HOLDS:
+        for mark in prefix.glob("window-*.open"):
+            if mark.name != f"window-{os.getpid()}.open":
+                try:
+                    os.remove(mark)  # one that ended
+                except FileNotFoundError:
+                    pass
+                except PermissionError:
+                    return True
+    return False
+
+
 @dataclass
 class Prepared:
     """The new version, fetched, checked and tried, and what waits to put it in place."""
@@ -218,6 +245,9 @@ def main() -> int:
             return 1
         if session_runs():
             say("Not now: a connection is open. End it, then run this again. Nothing was changed.")
+            return 1
+        if other_window(Path(sys.prefix)):
+            say("Not now: a window of the app is open. Close it, then run this again. Nothing was changed.")
             return 1
         say("Getting it and checking it…")
         prepared = prepare(newer, helper=updates.HOLDS)

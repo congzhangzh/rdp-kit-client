@@ -2176,6 +2176,8 @@ class App(ttk.Frame):
         def busy() -> str:
             if self.sessions or update.session_runs():
                 return tr("Not while a connection is open. End it, then press Update now.")
+            if update.other_window(Path(sys.prefix)):
+                return tr("Another window of this app is open. Close it, then press Update now.")
             return ""
 
         if why := busy():
@@ -2235,6 +2237,7 @@ class App(ttk.Frame):
     def _say_updated(self):
         """The window is there, so this version works: the one before it, which waited for that, goes. The
         first start after an update says how it ended, once."""
+        update.mark_window(Path(sys.prefix))
         threading.Thread(target=updates.settled, args=(Path(sys.prefix), __version__), daemon=True).start()
         word, _, rest = os.environ.pop(update.RESULT, "").partition(" ")
         if word not in ("from", "failed") or not self.winfo_exists():
