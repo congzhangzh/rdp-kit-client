@@ -41,7 +41,7 @@ from datetime import datetime
 from pathlib import Path
 from tkinter import filedialog, font, messagebox, simpledialog, ttk
 
-from rdp_kit_client import __version__, about, codec_list, credentials, i18n, transport, updates
+from rdp_kit_client import __version__, about, codec_list, credentials, i18n, transport, update, updates
 from rdp_kit_client import folders as shared_folders
 from rdp_kit_client import cameras as camdev
 from rdp_kit_client import usb as usbdev
@@ -2088,6 +2088,8 @@ class App(ttk.Frame):
         root.protocol("WM_DELETE_WINDOW", self._quit)
         self.update_bar: ttk.Frame | None = None  # the line that says a newer version is here
         self.next_look: str | None = None  # the after() of the next look by itself
+        self.updating = False  # a new version is being fetched and checked
+        self.after_idle(self._say_updated)
         if self.looks_by_itself():
             self.next_look = self.after(FIRST_LOOK, self._look_by_itself)
 
@@ -2118,7 +2120,8 @@ class App(ttk.Frame):
 
         def ask():
             try:
-                answer.append((updates.look(__version__), "", updates.way()[1]))
+                newer = updates.look(__version__)
+                answer.append((newer, "", "" if not newer or update.can() else updates.way()[1]))
             except Exception as e:  # noqa: BLE001 (whatever it was: the button must come back)
                 answer.append((None, str(e) or type(e).__name__, ""))
 
@@ -2140,6 +2143,8 @@ class App(ttk.Frame):
 
     def _show_newer(self, newer: updates.Newer, command: str):
         """The quiet line at the top of the window: what is here, one line of what is new, how."""
+        if self.updating:
+            return  # the line says how far that is
         self._hide_newer()
         bar = self.update_bar = ttk.Frame(self)
         bar.pack(fill="x", pady=(0, 6), before=self.upper)
@@ -2151,7 +2156,12 @@ class App(ttk.Frame):
             ttk.Label(bar, text=newer.what, foreground="gray", wraplength=720, justify="left").pack(anchor="w")
         last = ttk.Frame(bar)
         last.pack(fill="x")
-        if command:
+        if update.can():
+            self.update_note = ttk.Label(last, text="", wraplength=720, justify="left")
+            self.update_note.pack(side="left")
+            self.update_button = ttk.Button(first, text=tr("Update now"), command=lambda: self._update_now(newer))
+            self.update_button.pack(side="right", padx=4)
+        elif command:
             ttk.Label(last, text=tr("To update, close this window and run: {command}", command=command)).pack(
                 side="left")
             ttk.Button(last, text=tr("Copy"), command=lambda: self._copy_text(command)).pack(side="left", padx=6)
@@ -2159,6 +2169,81 @@ class App(ttk.Frame):
             ttk.Label(last, text=tr("To update, get it where you got this copy, or from our page:")).pack(side="left")
             link_label(last, updates.PAGE, updates.PAGE).pack(side="left", padx=6)
         self._fit_to_screen()
+
+    def _update_now(self, newer: updates.Newer):
+        """The press, and the only way an update ever starts: fetched and checked beside the window;
+        then the window closes and the new version opens. Never while a session runs."""
+        waits = tr("Not while a connection is open. End it, then press Update now.")
+
+        def busy() -> bool:
+            return bool(self.sessions) or update.session_runs()
+
+        if busy():
+            self.update_note.configure(text=waits)
+            return
+        self.updating = True
+        self.update_button.state(["disabled"])
+        self.update_note.configure(text=tr("Getting version {new} and checking it{dots}", new=newer.version,
+                                           dots=GLYPHS["dots"]))
+        answer = []
+
+        def work():
+            try:
+                answer.append((update.prepare(newer), ""))
+            except Exception as e:  # noqa: BLE001 (a full disk, a broken uv: said, and nothing has changed)
+                answer.append((None, str(e)))
+
+        threading.Thread(target=work, daemon=True).start()
+
+        def wait():
+            if not self.winfo_exists():
+                return
+            if not answer:
+                self.after(200, wait)
+                return
+            self.updating = False
+            self.update_button.state(["!disabled"])
+            folder, problem = answer[0]
+            if problem:
+                self._log(f"not updated to {newer.version}: {problem}")
+                self.update_note.configure(text=tr("Not updated, nothing was changed: {problem}", problem=problem))
+            # one was opened meanwhile, or in another window while the question about unsaved changes waited
+            elif busy() or (leave := self._may_leave()) and busy():
+                shutil.rmtree(folder, ignore_errors=True)
+                self.update_note.configure(text=waits)
+            elif not leave:
+                shutil.rmtree(folder, ignore_errors=True)
+                self.update_note.configure(text="")
+            else:
+                self._close_for(newer, folder)
+
+        wait()
+
+    def _close_for(self, newer: updates.Newer, folder: Path):
+        try:
+            self.helper = update.hand_over(newer, folder)
+        except OSError as e:
+            shutil.rmtree(folder, ignore_errors=True)
+            self.update_note.configure(text=tr("Not updated, nothing was changed: {problem}", problem=e))
+            return
+        self.keyring.close(timeout=3)
+        self.root.destroy()
+
+    def _say_updated(self):
+        """The window is there, so this version works: the one before it, which waited for that, goes. The
+        first start after an update says how it ended, once."""
+        threading.Thread(target=updates.settled, args=(Path(sys.prefix),), daemon=True).start()
+        word, _, rest = os.environ.pop(update.RESULT, "").partition(" ")
+        if word not in ("from", "failed") or not self.winfo_exists():
+            return
+        text = (tr("Not updated: {problem}", problem=rest) if word == "failed" else
+                tr("This is version {new} now. One step back: {command}", new=__version__,
+                   command=update.back_to(rest)))
+        self._log(text)
+        bar = self.update_bar = ttk.Frame(self)
+        bar.pack(fill="x", pady=(0, 6), before=self.upper)
+        ttk.Button(bar, text=tr("Close"), command=self._hide_newer).pack(side="right")
+        ttk.Label(bar, text=text, wraplength=720, justify="left").pack(side="left")
 
     def _hide_newer(self):
         if self.update_bar is not None:

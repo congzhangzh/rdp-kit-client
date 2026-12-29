@@ -322,6 +322,18 @@ TEXTS = {
             "新版本 {new} 来了，其中有安全修复（你现在是 {old}）。",
         "Later":
             "以后再说",
+        "Update now":
+            "现在更新",
+        "Not while a connection is open. End it, then press Update now.":
+            "有连接正在使用，现在不能更新。请先结束连接，再按“现在更新”。",
+        "Getting version {new} and checking it{dots}":
+            "正在获取版本 {new} 并检查{dots}",
+        "Not updated, nothing was changed: {problem}":
+            "没有更新，什么都没有改动：{problem}",
+        "Not updated: {problem}":
+            "没有更新：{problem}",
+        "This is version {new} now. One step back: {command}":
+            "现在是版本 {new}。退回上一个版本：{command}",
         "To update, close this window and run: {command}":
             "要更新，请关闭这个窗口，然后运行：{command}",
         "To update, get it where you got this copy, or from our page:":
@@ -812,6 +824,18 @@ TEXTS = {
             "バージョン {new} が出ました。セキュリティの修正を含みます（今は {old}）。",
         "Later":
             "あとで",
+        "Update now":
+            "今すぐ更新",
+        "Not while a connection is open. End it, then press Update now.":
+            "接続中は更新できません。接続を終えてから「今すぐ更新」を押してください。",
+        "Getting version {new} and checking it{dots}":
+            "バージョン {new} を取得して確認しています{dots}",
+        "Not updated, nothing was changed: {problem}":
+            "更新していません。何も変わっていません：{problem}",
+        "Not updated: {problem}":
+            "更新していません：{problem}",
+        "This is version {new} now. One step back: {command}":
+            "今はバージョン {new} です。一つ前に戻すには：{command}",
         "To update, close this window and run: {command}":
             "更新するには、このウィンドウを閉じて次を実行してください：{command}",
         "To update, get it where you got this copy, or from our page:":
@@ -1299,6 +1323,18 @@ TEXTS = {
             "La version {new} est là, avec une correction de sécurité (vous avez la {old}).",
         "Later":
             "Plus tard",
+        "Update now":
+            "Mettre à jour maintenant",
+        "Not while a connection is open. End it, then press Update now.":
+            "Pas pendant une connexion. Terminez-la, puis appuyez sur Mettre à jour maintenant.",
+        "Getting version {new} and checking it{dots}":
+            "Récupération et vérification de la version {new}{dots}",
+        "Not updated, nothing was changed: {problem}":
+            "Pas de mise à jour, rien n'a changé : {problem}",
+        "Not updated: {problem}":
+            "Pas de mise à jour : {problem}",
+        "This is version {new} now. One step back: {command}":
+            "Vous avez maintenant la version {new}. Pour revenir en arrière : {command}",
         "To update, close this window and run: {command}":
             "Pour mettre à jour, fermez cette fenêtre et lancez : {command}",
         "To update, get it where you got this copy, or from our page:":
