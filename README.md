@@ -96,7 +96,8 @@ uvx rdp-kit-client hub connect <ID or name>    # the app's own options may follo
 
 How to run the hub and make the codes: [rdp-kit-server](https://github.com/congzhangzh/rdp-kit-server).
 The first connection to a computer shows its key in the terminal and asks before anything of yours is
-sent: say yes only if it is the key that `join` printed on that computer. The app's window then asks once
+sent: say yes only if it is the key that `join` printed on that computer. Then the two talk straight to each other
+where their networks allow it, else through the hub; the terminal says which way it is. The app's window then asks once
 about the server's certificate; its thumbprint is not that key. Look at it too: over QUIC a dishonest hub
 could still lead the session elsewhere after the key check, and then this question is your protection. Join
 only a hub of somebody you trust. This device's key and what it knows about the computers are in the `hub` folder beside the saved

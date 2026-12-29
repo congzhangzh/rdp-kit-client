@@ -23,7 +23,7 @@ from rdp_kit_client.names import config_dir
 
 NAME = "freerdp-session-hub"
 CLIENT = Path(__file__).parent / "client"
-PORT = 3395  # UDP, rdp-kit-server's hub.PORT
+PORT = 3395  # UDP and TCP, rdp-kit-server's hub.PORT
 READY = 15  # seconds the helper has to reach the computer that `find` just called on
 
 
