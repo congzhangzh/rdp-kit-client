@@ -47,6 +47,8 @@ def test_a_genuine_one_is_put_in_place_the_way_it_was_installed(index):  # noqa:
     ({"publisher": {"workflow": "other.yml"}}, "wrong signature", 0),
     ({"publisher": {"kind": "GitLab"}}, "wrong signature", 0),
     ({"subject": "2" * 64}, "wrong signature", 0),
+    ({"signer": ("somebody/rdp-kit-client", "release.yml")}, "wrong signature: our own release did not sign", 0),
+    ({"way": "crash"}, "the signature can't be checked", 0),
     ({"served": {"__init__.py": "print('another file')"}}, "wrong checksum: what was downloaded is not our file", 1),
     ({"served": b"PK no wheel at all"}, "uv could not do it", 1),
     ({"changed": {"__init__.py": "raise SystemExit(3)"}}, "uv could not do it", 1),
@@ -106,6 +108,9 @@ def test_a_new_one_that_does_not_start_in_its_place_gives_way_to_the_old(index, 
     for key, value in index.env.items():
         monkeypatch.setenv(key, value)
     monkeypatch.setattr(updates, "INDEX", f"{index.server.base}/simple/{updates.NAME}/")
+    monkeypatch.setattr(updates, "PYPI", f"{index.server.base}/simple/")
+    (tmp_path / "pins.txt").write_text(index.pins, encoding="utf-8")
+    monkeypatch.setattr(updates, "CHECKER_PINS", tmp_path / "pins.txt")
     monkeypatch.setattr(updates, "PROVENANCE", f"{index.server.base}/integrity/{updates.NAME}/")
     monkeypatch.setattr(updates, "CARRIED", tmp_path / "none")
     monkeypatch.setattr(updates, "RELEASES", f"{index.server.base}/{updates.OWNER}/{updates.NAME}/releases?per_page=30")

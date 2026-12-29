@@ -2161,6 +2161,9 @@ class App(ttk.Frame):
             self.update_note.pack(side="left")
             self.update_button = ttk.Button(first, text=tr("Update now"), command=lambda: self._update_now(newer))
             self.update_button.pack(side="right", padx=4)
+            if not updates.signature_checked_here():
+                ttk.Label(bar, text=tr("On this kind of computer the signature of a new version can't be checked, only "
+                                       "its checksum."), foreground="gray", wraplength=720, justify="left").pack(anchor="w")
         elif command:
             ttk.Label(last, text=tr("To update, close this window and run: {command}", command=command)).pack(
                 side="left")

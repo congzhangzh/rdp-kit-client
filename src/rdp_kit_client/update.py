@@ -249,7 +249,7 @@ def main() -> int:
         if other_window(Path(sys.prefix)):
             say("Not now: a window of the app is open. Close it, then run this again. Nothing was changed.")
             return 1
-        say("Getting it and checking it…")
+        say("Getting it and checking it…" + ("" if updates.signature_checked_here() else f" {updates.UNSIGNED}"))
         prepared = prepare(newer, helper=updates.HOLDS)
         folder = prepared.folder
         if prepared.helper:  # this very program is in the way

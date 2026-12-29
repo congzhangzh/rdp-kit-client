@@ -159,3 +159,16 @@ def test_the_line_speaks_the_language(released, fake_client, make_ui, monkeypatc
     ui._about()
     shown = " ".join(texts(ui.update_bar) + texts(ui.about))
     assert NEW in shown and "is here" not in shown and "Check for updates" not in shown
+
+
+@pytest.mark.parametrize("code, words", [("en", updates.UNSIGNED), ("zh", "无法检查新版本的签名"), ("ja", "署名は確認できず"),
+                                         ("fr", "la signature d'une nouvelle version ne peut pas")])
+def test_a_computer_that_cant_check_the_signature_says_so_before_the_press(released, fake_client, make_ui, monkeypatch,
+                                                                           code, words):
+    monkeypatch.setenv("RDP_KIT_CLIENT_LANG", code)
+    monkeypatch.setattr(app.update, "can", lambda: True)
+    ui = make_ui()
+    for there in (True, False):
+        monkeypatch.setattr(updates, "signature_checked_here", lambda there=there: there)
+        ui._show_newer(updates.Newer(NEW, "New."), "")
+        assert (words in " ".join(texts(ui.update_bar))) is not there

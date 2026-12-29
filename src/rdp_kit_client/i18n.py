@@ -334,6 +334,8 @@ TEXTS = {
             "正在获取版本 {new} 并检查{dots}",
         "Not updated, nothing was changed: {problem}":
             "没有更新，什么都没有改动：{problem}",
+        "On this kind of computer the signature of a new version can't be checked, only its checksum.":
+            "在这类电脑上无法检查新版本的签名，只能检查校验和。",
         "Not updated: {problem}":
             "没有更新：{problem}",
         "This is version {new} now. One step back: {command}":
@@ -840,6 +842,8 @@ TEXTS = {
             "バージョン {new} を取得して確認しています{dots}",
         "Not updated, nothing was changed: {problem}":
             "更新していません。何も変わっていません：{problem}",
+        "On this kind of computer the signature of a new version can't be checked, only its checksum.":
+            "この種類のコンピューターでは、新しいバージョンの署名は確認できず、チェックサムだけを確認します。",
         "Not updated: {problem}":
             "更新していません：{problem}",
         "This is version {new} now. One step back: {command}":
@@ -1343,6 +1347,8 @@ TEXTS = {
             "Récupération et vérification de la version {new}{dots}",
         "Not updated, nothing was changed: {problem}":
             "Pas de mise à jour, rien n'a changé : {problem}",
+        "On this kind of computer the signature of a new version can't be checked, only its checksum.":
+            "Sur ce type d'ordinateur, la signature d'une nouvelle version ne peut pas être vérifiée, seulement sa somme de contrôle.",
         "Not updated: {problem}":
             "Pas de mise à jour : {problem}",
         "This is version {new} now. One step back: {command}":
