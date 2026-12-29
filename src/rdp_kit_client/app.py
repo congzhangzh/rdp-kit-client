@@ -2232,7 +2232,7 @@ class App(ttk.Frame):
     def _say_updated(self):
         """The window is there, so this version works: the one before it, which waited for that, goes. The
         first start after an update says how it ended, once."""
-        threading.Thread(target=updates.settled, args=(Path(sys.prefix),), daemon=True).start()
+        threading.Thread(target=updates.settled, args=(Path(sys.prefix), __version__), daemon=True).start()
         word, _, rest = os.environ.pop(update.RESULT, "").partition(" ")
         if word not in ("from", "failed") or not self.winfo_exists():
             return

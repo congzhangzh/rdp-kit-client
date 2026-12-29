@@ -409,6 +409,17 @@ def _starts(prefix: Path, version: str) -> bool:
     return done.returncode == 0 and f"{NAME} {version}" in done.stdout.splitlines()
 
 
+def _site(prefix: Path) -> Path:
+    lib = prefix / "Lib" if os.name == "nt" else next((prefix / "lib").glob("python*"), prefix)
+    return lib / "site-packages"
+
+
+def version_in(prefix: Path) -> str:
+    """The version that is installed there, "" when none is there whole."""
+    found = [p.name for p in _site(prefix).glob(f"{MODULE}-*.dist-info") if (p / "RECORD").is_file()]
+    return found[0][len(MODULE) + 1:-len(".dist-info")] if len(found) == 1 else ""
+
+
 def _aside(prefix: Path) -> Path:
     """Where the old version of the tool in prefix waits: beside uv's folder of tools (a folder more in
     there makes uv's own commands complain), or in it when that is another disk. prefix itself may be
@@ -474,17 +485,21 @@ def _back(prefix: Path, kept: Path, folder: Path, launchers: list[Path]) -> None
             shutil.copy2(saved, launcher, follow_symlinks=False)
 
 
-def settled(prefix: Path) -> None:
-    """The new version runs here: the old one that waited beside it goes."""
-    if (prefix / RECEIPT).is_file():
-        kept = _aside(prefix)
-        gone = kept.with_name(f"{kept.name}-gone")
-        shutil.rmtree(gone, ignore_errors=True)
-        try:
-            os.replace(kept, gone)  # at once: half an old version must never be put back
-        except OSError:
-            return  # none waits
-        shutil.rmtree(gone, ignore_errors=True)
+def settled(prefix: Path, running: str) -> None:
+    """A window of version running is there. When that is not the version that waits beside it, the new
+    one works, and the old one goes. (A window of the old one can be opened while it is replaced.)"""
+    if not (prefix / RECEIPT).is_file():
+        return
+    kept = _aside(prefix)
+    gone = kept.with_name(f"{kept.name}-gone")
+    shutil.rmtree(gone, ignore_errors=True)
+    if version_in(kept) in ("", running):
+        return
+    try:
+        os.replace(kept, gone)  # at once: half an old version must never be put back
+    except OSError:
+        return
+    shutil.rmtree(gone, ignore_errors=True)
 
 
 def waits(prefix: Path) -> bool:
@@ -514,9 +529,8 @@ def put(newer: Newer, folder: Path, prefix: Path, have: str) -> None:
     try:
         run_uv("tool", "install", "--offline", "--upgrade", *COPY, "--cache-dir", folder / "cache",
                *(["--python", python[1]] if python else []), NAME, env=env)
-        there = prefix / "Lib" if os.name == "nt" else next((prefix / "lib").glob("python*"), prefix)
         problem = "wrong checksum: another file was put in place" \
-            if not checked(folder, there / "site-packages" / MODULE) else "" if _starts(prefix, newer.version) \
+            if not checked(folder, _site(prefix) / MODULE) else "" if _starts(prefix, newer.version) \
             else f"version {newer.version} doesn't start"
     except (Failed, OSError) as e:
         problem = str(e)

@@ -17,6 +17,17 @@ def prefix_of(index):  # noqa: F811
     return index.folder / "tools" / updates.NAME
 
 
+def test_a_window_of_the_old_version_keeps_the_way_back(index):  # noqa: F811
+    index.publish(HAVE)
+    index.install(HAVE)
+    index.publish(NEW)
+    assert index.run("update").returncode == 0
+    updates.settled(prefix_of(index), HAVE)  # one that was still starting
+    assert updates.waits(prefix_of(index))
+    updates.settled(prefix_of(index), NEW)
+    assert not updates.waits(prefix_of(index))
+
+
 def test_ctrl_c_while_it_is_replaced(index):  # noqa: F811
     """In a terminal the key reaches uv too."""
     index.publish(HAVE)

@@ -21,7 +21,7 @@ WINDOW = '''
 import json, os, pathlib, sys
 from rdp_kit_client import __version__, updates
 def main():
-    updates.settled(pathlib.Path(sys.prefix))
+    updates.settled(pathlib.Path(sys.prefix), __version__)
     seen = {"version": __version__, "result": os.environ.get("RDP_KIT_CLIENT_UPDATED"), "mark": os.environ.get("MARK")}
     with open(os.environ["SEEN"] + ".part", "w", encoding="utf-8") as f:
         json.dump(seen, f)

@@ -115,12 +115,13 @@ def _open(prefix: Path, env: dict) -> subprocess.Popen | None:
 
 def _opens(prefix: Path, env: dict) -> bool:
     """The new window, and it is there: then it removes the old version (updates.settled). False when it
-    ends before that. One that only takes long is left alone, and the old version with it."""
+    ends with a fault before that; the person may close it at once. One that only takes long is left alone,
+    and the old version with it."""
     window = _open(prefix, env)
     end = time.monotonic() + WAIT_WINDOW
     while window and updates.waits(prefix) and time.monotonic() < end:
         if window.poll() is not None:
-            return not updates.waits(prefix)
+            return window.returncode == 0 or not updates.waits(prefix)
         time.sleep(0.2)
     return window is not None
 
