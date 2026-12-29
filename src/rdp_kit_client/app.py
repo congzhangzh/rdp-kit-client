@@ -2223,7 +2223,8 @@ class App(ttk.Frame):
         """What puts the new version in place runs and has said so; it goes on once this window is gone."""
         self.prepared = prepared  # its pipe stays open until this process ends
         try:
-            prepared.go()
+            prepared.go(lost=tr("The update did not work, and the app can't be opened now. This command repairs "
+                                "it: {command}", command=updates.REPAIR))
         except OSError as e:
             prepared.drop()
             self.update_note.configure(text=tr("Not updated, nothing was changed: {problem}", problem=e))

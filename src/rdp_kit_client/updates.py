@@ -424,6 +424,11 @@ def version_in(prefix: Path) -> str:
     return found[0][len(MODULE) + 1:-len(".dist-info")] if len(found) == 1 else ""
 
 
+def works(prefix: Path) -> bool:
+    there = version_in(prefix)
+    return bool(there) and _starts(prefix, there)
+
+
 def _aside(prefix: Path) -> Path:
     """Where the old version of the tool in prefix waits: beside uv's folder of tools (a folder more in
     there makes uv's own commands complain), or in it when that is another disk. prefix itself may be
@@ -435,6 +440,11 @@ def _aside(prefix: Path) -> Path:
 
 
 RECEIPT, KEPT_RECEIPT = "uv-receipt.toml", "receipt.kept"  # another name: this is no tool of uv's
+REPAIR = f"uv tool install --force {NAME}@latest"  # when nothing starts any more
+# Windows: the file of a program that runs can't be removed, but it can be renamed; the folder such a file
+# is in can't be renamed either
+HOLDS = os.name == "nt"
+FREE_SECONDS = 30.0  # a program that is ending and a virus scanner let go by themselves
 
 
 @contextmanager
@@ -450,6 +460,33 @@ def _undisturbed():
     finally:
         for number, handler in was.items():
             signal.signal(number, signal.SIG_DFL if handler is None else handler)
+
+
+def _move(source: Path, target: Path) -> None:
+    """A rename; on Windows tried again for a while when something in it is in use."""
+    end = time.monotonic() + FREE_SECONDS
+    while True:
+        try:
+            return os.replace(source, target)
+        except PermissionError:
+            if not HOLDS or time.monotonic() > end:
+                raise
+            time.sleep(0.25)
+
+
+def _values(name: str, text: str) -> list[str]:
+    """The strings called name in a receipt: "a", or 'a' for one with a backslash in it."""
+    return [plain_one or quoted.replace("\\\\", "\\")
+            for quoted, plain_one in re.findall(rf"""\b{name} = (?:"([^"]+)"|'([^']+)')""", text)]
+
+
+def _launchers(text: str) -> list[Path]:
+    """What a receipt says uv put where the user's commands are: a link, a small program on Windows."""
+    return [Path(p) for p in _values("install-path", text)]
+
+
+def _old(launcher: Path) -> Path:
+    return launcher.with_name(f"{launcher.name}.old")
 
 
 def _keep(prefix: Path, kept: Path) -> None:
@@ -474,17 +511,58 @@ def _keep(prefix: Path, kept: Path) -> None:
         raise
 
 
+def _base(prefix: Path) -> str:
+    """The Python the installation in prefix was made with: today uv might take another one, and what was
+    fetched is for this one."""
+    home = re.search(r"(?m)^home *= *(.+)$", receipt(prefix, "pyvenv.cfg"))
+    python = Path(home[1].strip()) / ("python.exe" if os.name == "nt" else "python3") if home else None
+    return str(python) if python and python.is_file() else ""
+
+
+def _make_way(prefix: Path, kept: Path, launchers: list[Path], folder: Path) -> None:
+    """Windows: the whole installation renamed to kept. That is refused as a whole, and then nothing has
+    changed, while any window of it is open; once done, nobody can start the old one while uv works. The
+    launcher too: uv can't replace one that runs, and then removes everything it has just installed."""
+    shutil.rmtree(kept, ignore_errors=True)
+    if kept.exists():
+        raise OSError(f"{kept} can't be removed")
+    for launcher in launchers:
+        _old(launcher).unlink(missing_ok=True)
+    try:
+        _move(prefix, kept)
+    except PermissionError as e:
+        raise OSError("another window of the app is still open, or another program uses its files") from e
+    try:
+        os.replace(kept / RECEIPT, kept / KEPT_RECEIPT)
+        for launcher in launchers:
+            if os.path.lexists(launcher):
+                _move(launcher, _old(launcher))
+    except BaseException:
+        _back(prefix, kept, folder, launchers)
+        raise
+
+
 def _back(prefix: Path, kept: Path, folder: Path, launchers: list[Path]) -> None:
     """The old version where it was: renames, which need no room and no network."""
-    os.replace(kept / KEPT_RECEIPT, kept / RECEIPT)
+    if not (kept / RECEIPT).exists():
+        os.replace(kept / KEPT_RECEIPT, kept / RECEIPT)
     if prefix.exists():
-        os.replace(prefix, folder / "failed" if folder.stat().st_dev == prefix.stat().st_dev else
-                   prefix.with_name(f"{prefix.name}-failed"))
-    os.replace(kept, prefix)
+        _move(prefix, folder / "failed" if folder.stat().st_dev == prefix.stat().st_dev else
+              prefix.with_name(f"{prefix.name}-failed"))
+    try:
+        _move(kept, prefix)
+    except OSError:  # something reads a file in it: a copy is as good
+        shutil.copytree(kept, prefix, symlinks=True)
     shutil.rmtree(prefix.with_name(f"{prefix.name}-failed"), ignore_errors=True)
-    for number, launcher in enumerate(launchers):  # what ~/.local/bin has: a link, a small program on Windows
+    for number, launcher in enumerate(launchers):
         saved = folder / f"launcher{number}"
-        if os.path.lexists(saved) and not launcher.exists():
+        if os.path.lexists(_old(launcher)):
+            try:
+                os.replace(_old(launcher), launcher)
+            except OSError:  # the new one runs: it starts whatever is in prefix, like the old one
+                if not launcher.exists():
+                    _move(_old(launcher), launcher)
+        elif os.path.lexists(saved) and not launcher.exists():
             launcher.unlink(missing_ok=True)
             shutil.copy2(saved, launcher, follow_symlinks=False)
 
@@ -500,10 +578,13 @@ def settled(prefix: Path, running: str) -> None:
     if version_in(kept) in ("", running):
         return
     try:
-        os.replace(kept, gone)  # at once: half an old version must never be put back
+        _move(kept, gone)  # at once: half an old version must never be put back
     except OSError:
         return
     shutil.rmtree(gone, ignore_errors=True)
+    for launcher in _launchers(receipt(prefix)):
+        with suppress(OSError):  # it runs still: the next update removes it
+            _old(launcher).unlink(missing_ok=True)
 
 
 def waits(prefix: Path) -> bool:
@@ -514,25 +595,28 @@ def waits(prefix: Path) -> bool:
 def put(newer: Newer, folder: Path, prefix: Path, have: str) -> None:
     """`uv tool install --upgrade <name>` for the installation in prefix, out of what get checked and
     with no network, so it can be no other file. (Not <name>@latest: that fails when PyPI has a version
-    already that GitHub doesn't show yet.) The old one stays beside it until the new one has run
-    (settled), and is put back when it doesn't start here."""
+    already that GitHub doesn't show yet.) The old one stays beside it until a window of the new one
+    was there (settled), and is put back when it doesn't start here."""
     text = receipt(prefix)
     env = os.environ | {"UV_TOOL_DIR": str(prefix.parent)}
-    launchers = [Path(p) for p in re.findall(r'install-path = "([^"]+)"', text)]
+    launchers = _launchers(text)
     if launchers:
         env["UV_TOOL_BIN_DIR"] = str(launchers[0].parent)
-    python = re.search(r'(?m)^python = "([^"]+)"', text)  # the Python the user chose for it
-    kept = _aside(prefix)
+    python, *_ = [*_values("python", text), _base(prefix) if HOLDS else ""]  # chosen by the user, or as it was
     try:
-        for number, launcher in enumerate(launchers):
-            if os.path.lexists(launcher):
-                shutil.copy2(launcher, folder / f"launcher{number}", follow_symlinks=False)
-        _keep(prefix, kept)
+        kept = _aside(prefix)
+        if HOLDS:
+            _make_way(prefix, kept, launchers, folder)
+        else:
+            for number, launcher in enumerate(launchers):
+                if os.path.lexists(launcher):
+                    shutil.copy2(launcher, folder / f"launcher{number}", follow_symlinks=False)
+            _keep(prefix, kept)
     except (OSError, shutil.Error) as e:
         raise Failed(f"{plain(str(e))}. Version {have} is still here") from e
     try:
-        run_uv("tool", "install", "--offline", "--upgrade", *COPY, "--cache-dir", folder / "cache",
-               *(["--python", python[1]] if python else []), NAME, env=env)
+        run_uv("tool", "install", "--offline", "--upgrade", *(["--force"] if HOLDS else []), *COPY, "--cache-dir",
+               folder / "cache", *(["--python", python] if python else []), NAME, env=env)
         problem = "wrong checksum: another file was put in place" \
             if not checked(folder, _site(prefix) / MODULE) else "" if _starts(prefix, newer.version) \
             else f"version {newer.version} doesn't start"
@@ -550,15 +634,14 @@ def put(newer: Newer, folder: Path, prefix: Path, have: str) -> None:
 def undo(folder: Path, prefix: Path, have: str, problem: str) -> None:
     """The old version back; always Failed, with what is there now."""
     kept = _aside(prefix)
-    launchers = [Path(p) for p in re.findall(r'install-path = "([^"]+)"', receipt(kept, KEPT_RECEIPT))]
-    try:
-        _back(prefix, kept, folder, launchers)
-    except OSError as e:
-        problem += f"; {plain(str(e))}"
-    if not _starts(prefix, have):
-        raise Failed(f"{problem}. The old version doesn't start either; this repairs it: "
-                     f"uv tool install --force {NAME}@latest")
-    raise Failed(f"{problem}. Version {have} is still here")
+    if kept.is_dir():  # else a window of the new one was there already
+        try:
+            _back(prefix, kept, folder, _launchers(receipt(kept, KEPT_RECEIPT)))
+        except (OSError, shutil.Error) as e:
+            problem += f"; {plain(str(e))}"
+    if not works(prefix):
+        raise Failed(f"{problem}. The old version doesn't start either; this repairs it: {REPAIR}")
+    raise Failed(f"{problem}. Version {version_in(prefix)} is {'still ' if version_in(prefix) == have else ''}here")
 
 
 def new_folder(base: Path) -> Path:

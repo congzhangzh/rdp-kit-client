@@ -26,13 +26,14 @@ from pathlib import Path
 from rdp_kit_client import __version__, updates
 from rdp_kit_client.names import ENV
 from rdp_kit_client.sessionlog import logs_dir
+from rdp_kit_client.start import box
 
 FINISH = "_finish-update"  # start.py hands it to finish()
 RESULT = ENV + "UPDATED"  # how it ended, for the window that starts after it: "from <old>" or "failed <why>"
 READY = "ready"  # the helper's one word: it runs, and waits for the window to close
 WAIT_READY = 120.0  # seconds for that word
 WAIT_WINDOW = 60.0  # and for the new window to come
-WAIT_FREE = 60.0  # seconds for Windows to let go of the old program's files
+WAIT_STAYS = 10.0  # and for a window that can't open to end
 
 
 def can() -> bool:
@@ -65,16 +66,17 @@ class Prepared:
     folder: Path
     helper: subprocess.Popen | None = None
 
-    def go(self, window: bool = True) -> None:
+    def go(self, window: bool = True, lost: str = "") -> None:
         """What was prepared happens once this program has ended: the helper waits for the end of its
-        stdin, which comes with the end of this process, however that comes."""
+        stdin, which comes with the end of this process, however that comes. lost: what it says, in the
+        language of the window, when no window can be opened any more."""
         if self.helper is None:  # uvx: the new version simply starts
             subprocess.Popen(_uvx(self.newer) + [updates.NAME], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                              stderr=subprocess.DEVNULL, env=os.environ | {RESULT: f"from {__version__}"}, **ALONE)
             return
         # through the pipe, not on the command line, where every user of this computer could read it
         work = {"version": self.newer.version, "have": __version__, "folder": str(self.folder), "prefix": sys.prefix,
-                "window": window, "env": dict(os.environ)}
+                "window": window, "env": dict(os.environ), "lost": lost}
         self.helper.stdin.write(json.dumps(work).encode("utf-8"))
         self.helper.stdin.flush()
 
@@ -134,23 +136,6 @@ def prepare(newer: updates.Newer, helper: bool = True) -> Prepared:
         raise
 
 
-def _free(prefix: Path) -> bool:
-    """Windows: nothing runs out of this installation any more, so uv can replace it."""
-    if os.name != "nt":
-        return True
-    end = time.monotonic() + WAIT_FREE
-    while True:
-        try:
-            for program in [*(prefix / "Scripts").glob("*.exe"), *prefix.glob("Lib/site-packages/*/client/*.exe")]:
-                with program.open("r+b"):
-                    pass
-            return True
-        except PermissionError:
-            if time.monotonic() > end:
-                return False
-            time.sleep(0.5)
-
-
 def _open(prefix: Path, env: dict) -> subprocess.Popen | None:
     scripts = prefix / ("Scripts" if os.name == "nt" else "bin")
     program = scripts / (updates.NAME + (".exe" if os.name == "nt" else ""))
@@ -174,6 +159,14 @@ def _opens(prefix: Path, env: dict) -> bool:
     return window is not None
 
 
+def _stays(window: subprocess.Popen | None) -> bool:
+    """The window was not one that ends at once with a fault."""
+    try:
+        return window is not None and window.wait(WAIT_STAYS) == 0
+    except subprocess.TimeoutExpired:
+        return True
+
+
 def finish() -> int:
     """The helper: the new version, out of its folder, once the old one has ended. Older versions
     write what it reads here, so a later version still says READY first and takes all of these fields."""
@@ -185,18 +178,19 @@ def finish() -> int:
     prefix, folder = Path(work["prefix"]), Path(work["folder"])
     result = f"from {work['have']}"
     try:
-        if not _free(prefix):
-            raise updates.Failed("another window of the app is still open")
         updates.put(updates.Newer(work["version"]), folder, prefix, work["have"])
         if work["window"] and not _opens(prefix, work["env"] | {RESULT: result}):
             updates.undo(folder, prefix, work["have"], f"the window of version {work['version']} doesn't open")
     except Exception as e:  # noqa: BLE001 (whatever it was: the window comes back and says it)
         result = f"failed {updates.plain(str(e), 400)}"
-        if work["window"]:
-            _open(prefix, work["env"] | {RESULT: result})
+        if not (_stays(_open(prefix, work["env"] | {RESULT: result})) if work["window"] else updates.works(prefix)):
+            box(1, f"{work['lost']}\n\n{e}", above=True)
     if os.name != "nt":  # Windows holds the files this runs from: the next update removes them
         shutil.rmtree(folder, ignore_errors=True)
     return 0
+
+
+LOST = f"The update did not work, and the app can't be opened now. This command repairs it: {updates.REPAIR}"
 
 
 def back_to(have: str) -> str:
@@ -226,10 +220,10 @@ def main() -> int:
             say("Not now: a connection is open. End it, then run this again. Nothing was changed.")
             return 1
         say("Getting it and checking it…")
-        prepared = prepare(newer, helper=os.name == "nt")
+        prepared = prepare(newer, helper=updates.HOLDS)
         folder = prepared.folder
         if prepared.helper:  # this very program is in the way
-            prepared.go(window=False)
+            prepared.go(window=False, lost=LOST)
             say(f"Version {newer.version} is checked, and is put in place once this command has ended. In a minute "
                 f"`{updates.NAME} --version` says which one is there; if it is still {__version__}, it did not work.")
             return 0

@@ -33,7 +33,7 @@ import sys, time
 from pathlib import Path
 from rdp_kit_client import __version__, update, updates
 newer = updates.look(__version__)
-update.prepare(newer).go()
+update.prepare(newer).go(lost="lost")
 print("handed over", flush=True)
 time.sleep(1.5)
 '''

@@ -34,6 +34,11 @@ class Index:
                      "XDG_STATE_HOME": str(folder / "state"),
                      "XDG_CONFIG_HOME": str(folder / "config"), "UV": UV or "", "PYTHONUTF8": "1"}
 
+    def updates_py(self) -> str:
+        """updates.py, asking this server."""
+        ours = Path(updates.__file__).read_text(encoding="utf-8")
+        return re.sub(r"https://(api\.github\.com/repos|pypi\.org)/", f"{self.server.base}/", ours)
+
     def wheel(self, version: str, changed: dict[str, str] | None = None) -> bytes:
         """This source as version; it asks this server where it would ask GitHub and PyPI."""
         path = self.folder / "wheel.zip"
@@ -42,9 +47,7 @@ class Index:
             name = source.relative_to(SOURCE).as_posix()
             if source.is_file() and "__pycache__" not in name and not name.startswith(("client/", "server/")):
                 files[f"{updates.MODULE}/{name}"] = source.read_bytes()
-        ours = files[f"{updates.MODULE}/updates.py"].decode("utf-8")
-        ours = re.sub(r"https://(api\.github\.com/repos|pypi\.org)/", f"{self.server.base}/", ours)
-        files[f"{updates.MODULE}/updates.py"] = ours.encode("utf-8")
+        files[f"{updates.MODULE}/updates.py"] = self.updates_py().encode("utf-8")
         files |= {f"{updates.MODULE}/{name}": text.encode("utf-8") for name, text in (changed or {}).items()}
         entry = "start" if updates.NAME.endswith("client") else "cli"
         files |= {f"{info}/{name}": text.encode("utf-8") for name, text in {

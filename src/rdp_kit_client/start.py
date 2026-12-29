@@ -79,6 +79,11 @@ def say(code: int, text: str) -> None:
     if stream is not None:
         print(text, file=stream)
         return
+    box(code, text)
+
+
+def box(code: int, text: str, above: bool = False) -> None:
+    """The text in a small message box; above the other windows when no press of the person opened it."""
     try:
         import tkinter
         from tkinter import messagebox
@@ -87,6 +92,8 @@ def say(code: int, text: str) -> None:
     try:
         root = tkinter.Tk()
         root.withdraw()
+        if above:
+            root.attributes("-topmost", True)
         (messagebox.showinfo if code == 0 else messagebox.showerror)("RDP Kit Client", text)
         root.destroy()
     except tkinter.TclError:  # no display either

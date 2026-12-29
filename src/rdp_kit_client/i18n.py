@@ -326,6 +326,8 @@ TEXTS = {
             "现在更新",
         "Not while a connection is open. End it, then press Update now.":
             "有连接正在使用，现在不能更新。请先结束连接，再按“现在更新”。",
+        "The update did not work, and the app can't be opened now. This command repairs it: {command}":
+            "更新没有成功，程序现在打不开。运行这条命令可以修复：{command}",
         "Getting version {new} and checking it{dots}":
             "正在获取版本 {new} 并检查{dots}",
         "Not updated, nothing was changed: {problem}":
@@ -828,6 +830,8 @@ TEXTS = {
             "今すぐ更新",
         "Not while a connection is open. End it, then press Update now.":
             "接続中は更新できません。接続を終えてから「今すぐ更新」を押してください。",
+        "The update did not work, and the app can't be opened now. This command repairs it: {command}":
+            "更新できず、アプリを開けなくなりました。次のコマンドで直せます：{command}",
         "Getting version {new} and checking it{dots}":
             "バージョン {new} を取得して確認しています{dots}",
         "Not updated, nothing was changed: {problem}":
@@ -1327,6 +1331,8 @@ TEXTS = {
             "Mettre à jour maintenant",
         "Not while a connection is open. End it, then press Update now.":
             "Pas pendant une connexion. Terminez-la, puis appuyez sur Mettre à jour maintenant.",
+        "The update did not work, and the app can't be opened now. This command repairs it: {command}":
+            "La mise à jour a échoué et l'application ne s'ouvre plus. Cette commande la répare : {command}",
         "Getting version {new} and checking it{dots}":
             "Récupération et vérification de la version {new}{dots}",
         "Not updated, nothing was changed: {problem}":
