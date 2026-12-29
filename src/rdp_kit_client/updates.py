@@ -24,14 +24,17 @@ import os
 import platform
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import sysconfig
 import tempfile
+import threading
 import time
 import unicodedata
 import urllib.error
 import urllib.request
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from importlib import metadata
 from pathlib import Path
@@ -408,14 +411,30 @@ def _starts(prefix: Path, version: str) -> bool:
 
 def _aside(prefix: Path) -> Path:
     """Where the old version of the tool in prefix waits: beside uv's folder of tools (a folder more in
-    there makes uv's own commands complain), or in it when that is another disk."""
-    above = prefix.parent.parent
-    if above.stat().st_dev == prefix.stat().st_dev and os.access(above, os.W_OK):
+    there makes uv's own commands complain), or in it when that is another disk. prefix itself may be
+    gone: uv removes it when it can't finish."""
+    tools, above = prefix.parent, prefix.parent.parent
+    if above.stat().st_dev == tools.stat().st_dev and os.access(above, os.W_OK):
         return above / f".{prefix.name}-before"
-    return prefix.parent / f"{prefix.name}-before"
+    return tools / f"{prefix.name}-before"
 
 
 RECEIPT, KEPT_RECEIPT = "uv-receipt.toml", "receipt.kept"  # another name: this is no tool of uv's
+
+
+@contextmanager
+def _undisturbed():
+    """Ctrl-C and the end of a terminal reach every program in it, uv too: not while the app is half
+    replaced, and what is started here takes that over. It lasts seconds."""
+    names = ("SIGINT", "SIGTERM", "SIGHUP", "SIGQUIT", "SIGBREAK")
+    was = {}
+    if threading.current_thread() is threading.main_thread():
+        was = {s: signal.signal(s, signal.SIG_IGN) for n in names if (s := getattr(signal, n, None))}
+    try:
+        yield
+    finally:
+        for number, handler in was.items():
+            signal.signal(number, signal.SIG_DFL if handler is None else handler)
 
 
 def _keep(prefix: Path, kept: Path) -> None:
@@ -472,6 +491,7 @@ def waits(prefix: Path) -> bool:
     return _aside(prefix).is_dir()
 
 
+@_undisturbed()
 def put(newer: Newer, folder: Path, prefix: Path, have: str) -> None:
     """`uv tool install --upgrade <name>` for the installation in prefix, out of what get checked and
     with no network, so it can be no other file. (Not <name>@latest: that fails when PyPI has a version
@@ -500,10 +520,15 @@ def put(newer: Newer, folder: Path, prefix: Path, have: str) -> None:
             else f"version {newer.version} doesn't start"
     except (Failed, OSError) as e:
         problem = str(e)
+    except BaseException as e:
+        with suppress(Failed):
+            undo(folder, prefix, have, type(e).__name__)
+        raise
     if problem:
         undo(folder, prefix, have, problem)
 
 
+@_undisturbed()
 def undo(folder: Path, prefix: Path, have: str, problem: str) -> None:
     """The old version back; always Failed, with what is there now."""
     kept = _aside(prefix)
