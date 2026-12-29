@@ -44,8 +44,10 @@ def no_tk_message() -> str:
 
 
 USAGE = ("usage: rdp-kit-client [--version | --help]\n"
+         "       rdp-kit-client update --check\n"
          "       rdp-kit-client hub ...\n"
          "Without options it opens its window: connections are made there.\n"
+         "update --check: is there a newer version? One question to GitHub, nothing is changed.\n"
          "hub: reach your computers by an ID or a name, through a hub of your own (Linux, a preview).")
 
 
@@ -61,6 +63,11 @@ def command_line(argv: list[str]) -> tuple[int, str] | None:
         return 0, f"{about.kit_line(__version__)}\nrdp-kit-client {__version__}"
     if argv[0] in ("--help", "-h"):
         return 0, f"rdp-kit-client {__version__}\n{USAGE}"
+    if argv == ["update", "--check"]:
+        from rdp_kit_client import updates
+        return updates.check(__version__)
+    if argv[0] == "update":
+        return 2, USAGE
     return 2, f"rdp-kit-client: unknown option {argv[0]}\n{USAGE}"
 
 

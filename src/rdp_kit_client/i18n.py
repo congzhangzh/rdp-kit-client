@@ -306,6 +306,26 @@ TEXTS = {
         "Commit": "提交",
         "Kit": "套件",
         "Copy": "复制",
+        "Check for updates":
+            "检查更新",
+        "Look for updates automatically":
+            "自动查找更新",
+        "Off until you turn it on. Then it asks GitHub for our list of versions, at the start and once a day. Nothing about you or this computer is sent; GitHub sees your internet address, as with any web page.":
+            "默认关闭，由你打开。打开后，每次启动时和每天一次向 GitHub 查询我们的版本列表。不发送任何关于你或这台电脑的信息；和访问任何网页一样，GitHub 会看到你的网络地址。",
+        "No answer about newer versions: {problem}":
+            "查不到有没有新版本：{problem}",
+        "You have the newest version for this system.":
+            "你用的已经是适合本系统的最新版本。",
+        "Version {new} is here (you have {old}).":
+            "新版本 {new} 来了（你现在是 {old}）。",
+        "Version {new} is here, with a security repair (you have {old}).":
+            "新版本 {new} 来了，其中有安全修复（你现在是 {old}）。",
+        "Later":
+            "以后再说",
+        "To update, close this window and run: {command}":
+            "要更新，请关闭这个窗口，然后运行：{command}",
+        "To update, get it where you got this copy, or from our page:":
+            "要更新，请到你当初获取本程序的地方，或到我们的页面：",
         "Details": "详情",
         "From": "来自",
         "Kind": "类型",
@@ -780,6 +800,26 @@ TEXTS = {
         "Commit": "コミット",
         "Kit": "キット",
         "Copy": "コピー",
+        "Check for updates":
+            "更新を確認",
+        "Look for updates automatically":
+            "更新を自動で確認する",
+        "Off until you turn it on. Then it asks GitHub for our list of versions, at the start and once a day. Nothing about you or this computer is sent; GitHub sees your internet address, as with any web page.":
+            "最初はオフで、あなたがオンにするまで何もしません。オンにすると、起動時と一日に一回、GitHub に私たちのバージョン一覧を問い合わせます。あなたやこのコンピューターの情報は送りません。どのウェブページとも同じく、GitHub にはインターネットのアドレスが見えます。",
+        "No answer about newer versions: {problem}":
+            "新しいバージョンがあるか分かりませんでした：{problem}",
+        "You have the newest version for this system.":
+            "このシステム用の最新バージョンを使っています。",
+        "Version {new} is here (you have {old}).":
+            "バージョン {new} が出ました（今は {old}）。",
+        "Version {new} is here, with a security repair (you have {old}).":
+            "バージョン {new} が出ました。セキュリティの修正を含みます（今は {old}）。",
+        "Later":
+            "あとで",
+        "To update, close this window and run: {command}":
+            "更新するには、このウィンドウを閉じて次を実行してください：{command}",
+        "To update, get it where you got this copy, or from our page:":
+            "更新するには、このプログラムの入手元か、私たちのページから入手してください：",
         "Details": "詳細",
         "From": "提供元",
         "Kind": "種類",
@@ -1251,6 +1291,26 @@ TEXTS = {
         "Commit": "Commit",
         "Kit": "Kit",
         "Copy": "Copier",
+        "Check for updates":
+            "Rechercher une mise à jour",
+        "Look for updates automatically":
+            "Rechercher les mises à jour automatiquement",
+        "Off until you turn it on. Then it asks GitHub for our list of versions, at the start and once a day. Nothing about you or this computer is sent; GitHub sees your internet address, as with any web page.":
+            "Désactivé tant que vous ne l'activez pas. Ensuite, il demande à GitHub la liste de nos versions, au démarrage et une fois par jour. Rien sur vous ni sur cet ordinateur n'est envoyé ; GitHub voit votre adresse internet, comme pour toute page web.",
+        "No answer about newer versions: {problem}":
+            "Impossible de savoir s'il y a une nouvelle version : {problem}",
+        "You have the newest version for this system.":
+            "Vous avez la version la plus récente pour ce système.",
+        "Version {new} is here (you have {old}).":
+            "La version {new} est là (vous avez la {old}).",
+        "Version {new} is here, with a security repair (you have {old}).":
+            "La version {new} est là, avec une correction de sécurité (vous avez la {old}).",
+        "Later":
+            "Plus tard",
+        "To update, close this window and run: {command}":
+            "Pour mettre à jour, fermez cette fenêtre et lancez : {command}",
+        "To update, get it where you got this copy, or from our page:":
+            "Pour mettre à jour, reprenez-le là où vous l'avez obtenu, ou depuis notre page :",
         "Details": "Détails",
         "From": "Provenance",
         "Kind": "Type",

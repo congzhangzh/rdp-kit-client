@@ -41,7 +41,7 @@ from datetime import datetime
 from pathlib import Path
 from tkinter import filedialog, font, messagebox, simpledialog, ttk
 
-from rdp_kit_client import __version__, about, codec_list, credentials, i18n, transport
+from rdp_kit_client import __version__, about, codec_list, credentials, i18n, transport, updates
 from rdp_kit_client import folders as shared_folders
 from rdp_kit_client import cameras as camdev
 from rdp_kit_client import usb as usbdev
@@ -1431,9 +1431,11 @@ class About(tk.Toplevel):
     and what the window runs on. Each commit links to its page; Copy gives all of it as
     text, the home folder as ~. What takes time (git, the client's /version, keyring)
     is asked off the Tk thread and filled in when it comes; what is not known is left
-    out, never guessed."""
+    out, never guessed. Beside the version, Check for updates and the switch that looks by
+    itself (updates: the App, which does the looking)."""
 
-    def __init__(self, root: tk.Tk, client: str | None, core_fonts: bool | None = None):
+    def __init__(self, root: tk.Tk, client: str | None, core_fonts: bool | None = None,
+                 updates: "App | None" = None):
         super().__init__(root)
         self.root = root
         self.title(tr("About"))
@@ -1451,12 +1453,17 @@ class About(tk.Toplevel):
         heading = font.nametofont("TkDefaultFont").copy()
         heading.configure(size=heading.cget("size") + 4, weight="bold")
         self.heading_font = heading  # keep it alive with the window
-        ttk.Label(frame, text=f"{NAME} {__version__}", font=heading).pack(anchor="w")
+        top = ttk.Frame(frame)
+        top.pack(fill="x")
+        ttk.Label(top, text=f"{NAME} {__version__}", font=heading).pack(side="left")
+        self.app = updates
         ttk.Label(frame, text=tr("Remote desktops, low cost and high performance.")).pack(
             anchor="w")
         when = version_date(__version__)
         ttk.Label(frame, text=tr("released {date}", date=when) if when
                   else tr("development build"), foreground="gray").pack(anchor="w")
+        if updates:
+            self._updates_section(frame, top)
         self.grid_frame = ttk.Frame(frame)
         self.grid_frame.pack(fill="x", pady=(8, 0))
         self.grid_frame.columnconfigure(1, weight=1)
@@ -1474,6 +1481,39 @@ class About(tk.Toplevel):
         self.bind("<Escape>", lambda _: self.destroy())
         self._fill()
         self._ask()
+
+    # ---- a newer version ---------------------------------------------------
+
+    def _updates_section(self, frame, top):
+        self.check_button = ttk.Button(top, text=tr("Check for updates"), command=self._check)
+        self.check_button.pack(side="right", padx=(16, 0))
+        self.check_note = ttk.Label(frame, text="", wraplength=460, justify="left")
+        self.check_note.pack(anchor="w")
+        self.look_by_itself = tk.BooleanVar(self, value=self.app.looks_by_itself())
+        ttk.Checkbutton(frame, text=tr("Look for updates automatically"), variable=self.look_by_itself,
+                        command=self._switched).pack(anchor="w", pady=(4, 0))
+        ttk.Label(frame, foreground="gray", wraplength=460, justify="left",
+                  text=tr("Off until you turn it on. Then it asks GitHub for our list of versions, at the "
+                          "start and once a day. Nothing about you or this computer is sent; GitHub sees "
+                          "your internet address, as with any web page.")).pack(anchor="w")
+
+    def _check(self):
+        """One press, one look."""
+        self.check_button.state(["disabled"])
+        self.check_note.configure(text=tr("(asking{dots})", dots=GLYPHS["dots"]))
+        self.app.look_for_updates(self._checked)
+
+    def _checked(self, newer: updates.Newer | None, problem: str):
+        if not self.winfo_exists():
+            return
+        self.check_button.state(["!disabled"])
+        self.check_note.configure(
+            text=tr("No answer about newer versions: {problem}", problem=problem) if problem
+            else newer_line(newer) if newer
+            else tr("You have the newest version for this system."))
+
+    def _switched(self):
+        self.app.look_by_itself(self.look_by_itself.get())
 
     # ---- the rows ----------------------------------------------------------
 
@@ -1666,8 +1706,16 @@ def link_label(parent, text: str, url: str) -> ttk.Label:
     return label
 
 
-def show_about(root: tk.Tk, client: str | None, core_fonts: bool | None = None) -> About:
-    return About(root, client, core_fonts)
+def show_about(root: tk.Tk, client: str | None, core_fonts: bool | None = None,
+               updates: "App | None" = None) -> About:
+    return About(root, client, core_fonts, updates)
+
+
+def newer_line(newer: updates.Newer) -> str:
+    """The quiet line's first words; a security repair is named as one."""
+    return (tr("Version {new} is here, with a security repair (you have {old}).", new=newer.version, old=__version__)
+            if newer.security else
+            tr("Version {new} is here (you have {old}).", new=newer.version, old=__version__))
 
 
 def ask_unsaved(root: tk.Tk, question: str, changed: list[str]) -> str | None:
@@ -1960,6 +2008,9 @@ class Tip:
 SCREEN_MARGIN = 120
 PAGE_MIN = 240
 NOTE_GAP = 4  # under the sentences over the log
+# looking for a newer version by itself, once the user turned that on: once the window stands, then daily
+FIRST_LOOK = 1500
+LOOK_EVERY = 24 * 60 * 60 * 1000
 
 
 class App(ttk.Frame):
@@ -2035,6 +2086,94 @@ class App(ttk.Frame):
         self.keyring.run(credentials.problem, lambda problem, _: self._keyring_checked(problem))
         self.after(100, self._drain_output)
         root.protocol("WM_DELETE_WINDOW", self._quit)
+        self.update_bar: ttk.Frame | None = None  # the line that says a newer version is here
+        self.next_look: str | None = None  # the after() of the next look by itself
+        if self.looks_by_itself():
+            self.next_look = self.after(FIRST_LOOK, self._look_by_itself)
+
+    # ---- a newer version ---------------------------------------------------
+
+    def looks_by_itself(self) -> bool:
+        """The switch: off as it comes, and only the user turns it on (settings.json)."""
+        return self.settings.get("look_for_updates") is True
+
+    def look_by_itself(self, on: bool):
+        self.settings["look_for_updates"] = on
+        self._write_settings()
+        if self.next_look is not None:
+            self.after_cancel(self.next_look)
+            self.next_look = None
+        if on:
+            self._look_by_itself()
+
+    def _look_by_itself(self):
+        """At the start and once a day while the window is open; without an answer, silent."""
+        self.next_look = self.after(LOOK_EVERY, self._look_by_itself)
+        self.look_for_updates()
+
+    def look_for_updates(self, then=None):
+        """One look, on a thread of its own, so the window never waits for it. then (newer, problem):
+        for the button, which also brings back a version that was put off."""
+        answer = []
+
+        def ask():
+            try:
+                answer.append((updates.look(__version__), "", updates.way()[1]))
+            except Exception as e:  # noqa: BLE001 (whatever it was: the button must come back)
+                answer.append((None, str(e) or type(e).__name__, ""))
+
+        threading.Thread(target=ask, daemon=True).start()
+
+        def wait():
+            if not self.winfo_exists():
+                return
+            if not answer:
+                self.after(100, wait)
+                return
+            newer, problem, command = answer[0]
+            if newer and (then or self.settings.get("update_put_off") != newer.version):
+                self._show_newer(newer, command)
+            if then:
+                then(newer, problem)
+
+        self.after(100, wait)
+
+    def _show_newer(self, newer: updates.Newer, command: str):
+        """The quiet line at the top of the window: what is here, one line of what is new, how."""
+        self._hide_newer()
+        bar = self.update_bar = ttk.Frame(self)
+        bar.pack(fill="x", pady=(0, 6), before=self.upper)
+        first = ttk.Frame(bar)
+        first.pack(fill="x")
+        ttk.Label(first, text=newer_line(newer), font=self.bold).pack(side="left")
+        ttk.Button(first, text=tr("Later"), command=lambda: self._later(newer)).pack(side="right")
+        if newer.what:
+            ttk.Label(bar, text=newer.what, foreground="gray", wraplength=720, justify="left").pack(anchor="w")
+        last = ttk.Frame(bar)
+        last.pack(fill="x")
+        if command:
+            ttk.Label(last, text=tr("To update, close this window and run: {command}", command=command)).pack(
+                side="left")
+            ttk.Button(last, text=tr("Copy"), command=lambda: self._copy_text(command)).pack(side="left", padx=6)
+        else:
+            ttk.Label(last, text=tr("To update, get it where you got this copy, or from our page:")).pack(side="left")
+            link_label(last, updates.PAGE, updates.PAGE).pack(side="left", padx=6)
+        self._fit_to_screen()
+
+    def _hide_newer(self):
+        if self.update_bar is not None:
+            self.update_bar.destroy()
+            self.update_bar = None
+
+    def _later(self, newer: updates.Newer):
+        """Not this version again by itself; the next one is said again."""
+        self.settings["update_put_off"] = newer.version
+        self._write_settings()
+        self._hide_newer()
+
+    def _copy_text(self, text: str):
+        self.clipboard_clear()
+        self.clipboard_append(text)
 
     # ---- layout -----------------------------------------------------------
 
@@ -2323,7 +2462,7 @@ class App(ttk.Frame):
 
     def _about(self):
         self.about = show_about(self.root, self._resolve_client(self.vars["client"].get()) or None,
-                                self.core_fonts)
+                                self.core_fonts, self)
         window = self.about
         self.keyring.run(credentials.describe,
                          lambda text, error: window.keyring_said(text or str(error)))

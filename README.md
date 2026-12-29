@@ -86,6 +86,12 @@ Auto takes the wheel's client first: it is the one this release was tested with,
 
 On Linux, the Tk in uv's Pythons draws with the X core fonts (it is built without Xft), which often lack `…` and `•`: RDP Kit Client then shows `...` and `*` instead.
 
+## Updates
+
+RDP Kit Client asks nobody about newer versions until you want it to. *About* has the button **Check for updates** (one press, one look) and the switch **Look for updates automatically**, off as it comes: turned on, it looks at the start and once a day, and without a network it stays silent. In a terminal, `rdp-kit-client update --check` looks once.
+
+What is asked, and of whom: one request over https to GitHub (`api.github.com`) for the public list of our releases. It carries no version, no name and nothing about you or your computer; GitHub sees your internet address, as with any web page. When there is a newer version, one line at the top of the window says so, with what is new and how to update; **Later** puts that version off.
+
 ## Connect by an ID, through a hub of your own (Linux, a preview)
 
 ```
