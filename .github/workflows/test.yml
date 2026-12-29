@@ -25,7 +25,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
-      - name: Install Python, Tk, keyring, pytest, Xvfb, xdotool, the FreeRDP SDL client, D-Bus and GNOME Keyring
+      - name: Install Python, Tk, keyring, pytest, Xvfb, xdotool, the FreeRDP SDL client, D-Bus, GNOME Keyring and openssl
         run: |
           # GitHub's own Ubuntu mirror (Azure), not archive.ubuntu.com: on 2026-11-23 the
           # archive gave ~180 KB/s and this step hung 30 min twice; time out and retry, not hang
@@ -34,7 +34,9 @@ jobs:
           apt-get update -q
           DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends \
             python3 python3-tk python3-keyring python3-pytest xvfb xauth xdotool freerdp3-sdl git \
-            dbus gnome-keyring
+            dbus gnome-keyring openssl ca-certificates
+      # uv: the update tests let the real one install and replace the app, in folders of their own
+      - uses: astral-sh/setup-uv@v7
       # The keyring unlocked with a throwaway password. XDG_RUNTIME_DIR is short
       # on purpose: its keyring/control socket must fit the 108 bytes of a socket path.
       - run: |
