@@ -1776,3 +1776,22 @@ def test_quic_only_through_ssh_is_said_and_refused(make_ui, fake_client, monkeyp
     assert ui._launch("tunnel", {**v, "transport": "auto"}, "s3cret!") is True
     pump(ui, fake_client.exists)
     assert about_transport(sent(fake_client)) == ["/transport:auto"]
+
+
+def test_the_display_page_shows_how_to_change_the_desktop(make_ui):
+    """Only the server's own command to copy: nothing of it is in the form or the client's line."""
+    ui = make_ui()
+
+    def find(widget, name):
+        for child in widget.winfo_children():
+            if child.winfo_name() == name:
+                return child
+            if (inside := find(child, name)) is not None:
+                return inside
+        return None
+
+    before = ui._form()
+    assert find(ui.root, "desktop-command").get() == "uvx rdp-kit-server desktop plasma"
+    find(ui.root, "desktop-copy").invoke()
+    assert ui.root.clipboard_get() == "uvx rdp-kit-server desktop plasma"
+    assert ui._form() == before

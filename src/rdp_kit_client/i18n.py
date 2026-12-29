@@ -577,6 +577,10 @@ TEXTS = {
         "off": "关闭",
         "Screens on the server":
             "服务器上的屏幕",
+        "Another desktop":
+            "换一个桌面",
+        "GNOME, KDE Plasma, sway or Soul: run this on the Linux server, with gnome, plasma, sway or soul at the end. Your next new session uses it.":
+            "GNOME、KDE Plasma、sway 或 Soul：在 Linux 服务器上运行这条命令，末尾写 gnome、plasma、sway 或 soul。你的下一个新会话就会使用它。",
         "Make new screens":
             "新建屏幕",
         "Keep the server's":
@@ -1028,6 +1032,10 @@ TEXTS = {
         "off": "オフ",
         "Screens on the server":
             "サーバー上の画面",
+        "Another desktop":
+            "別のデスクトップ",
+        "GNOME, KDE Plasma, sway or Soul: run this on the Linux server, with gnome, plasma, sway or soul at the end. Your next new session uses it.":
+            "GNOME、KDE Plasma、sway、Soul：このコマンドを Linux サーバーで実行します。最後の単語は gnome、plasma、sway、soul のどれかです。次の新しいセッションから使われます。",
         "Make new screens":
             "新しい画面を作る",
         "Keep the server's":
@@ -1480,6 +1488,10 @@ TEXTS = {
         "off": "désactivé",
         "Screens on the server":
             "Écrans sur le serveur",
+        "Another desktop":
+            "Autre bureau",
+        "GNOME, KDE Plasma, sway or Soul: run this on the Linux server, with gnome, plasma, sway or soul at the end. Your next new session uses it.":
+            "GNOME, KDE Plasma, sway ou Soul : lancez cette commande sur le serveur Linux, avec gnome, plasma, sway ou soul à la fin. Votre prochaine nouvelle session l'utilisera.",
         "Make new screens":
             "Créer de nouveaux écrans",
         "Keep the server's":

@@ -203,6 +203,8 @@ REFUSED_LOGIN = {9, 144}
 # Client exit code for a server that offers no TLS (ERRCONNECT_NO_SAFE_ENCRYPTION): the client
 # stops there, before the password. /sec:rdp in the extra arguments allows the old encryption.
 NO_SAFE_ENCRYPTION = 163
+# the server's own command for the desktop of its user's next new session (rdp-kit-server desktop)
+DESKTOP_COMMAND = "uvx rdp-kit-server desktop plasma"
 # what cures xrdp that can't read its own key (tried on Ubuntu 24.04); only shown, never run
 XRDP_KEY_COMMANDS = "sudo usermod -aG ssl-cert xrdp\nsudo systemctl restart xrdp"
 SUPERVISE = str(Path(__file__).with_name("supervise.py"))
@@ -2463,10 +2465,32 @@ class App(ttk.Frame):
             self.vars[key].trace_add("write", lambda *_: self._screens_mode_state())
         self._screens_mode_state()
         self._screens_section(f, 17)
+        self._desktop_hint(f, 18)
         # the memory follows the connection in the form: its name, or its server
         for var in (self.name, self.vars["host"], self.vars["port"]):
             var.trace_add("write", lambda *_: self._memory_show())
         return f
+
+    def _desktop_hint(self, f, row: int):
+        """Which desktop a session gets is the server's setting: only the command to change it,
+        to select or copy. Nothing is saved here or sent to the server."""
+        box = ttk.Frame(f)
+        command = ttk.Entry(box, name="desktop-command", font="TkFixedFont")
+        command.insert(0, DESKTOP_COMMAND)
+        command.configure(state="readonly")  # still selectable
+        command.pack(side="left", fill="x", expand=True)
+
+        def copy():
+            self.root.clipboard_clear()
+            self.root.clipboard_append(DESKTOP_COMMAND)
+
+        ttk.Button(box, text=tr("Copy"), name="desktop-copy", command=copy).pack(side="left")
+        self._row(f, row, tr("Another desktop"), box)
+        ttk.Label(f, text=tr("GNOME, KDE Plasma, sway or Soul: run this on the Linux server, "
+                             "with gnome, plasma, sway or soul at the end. Your next new "
+                             "session uses it."),
+                  foreground="gray", wraplength=460, justify="left").grid(
+            row=row + 1, column=1, sticky="w")
 
     def _screens_mode_state(self):
         """The line under Screens on the server: what Make new screens does to the windows, or,
