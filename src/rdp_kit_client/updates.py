@@ -314,6 +314,18 @@ def uv() -> str | None:
     return None
 
 
+def uvs_words(words: str) -> str:
+    """Why uv could not do it, in one line, out of all it said."""
+    if "Traceback (most" in words:  # not uv's: the program it started; what went wrong is the last line
+        words = words.strip().splitlines()[-1]
+    words = plain(re.sub("[├╰│─▶╵╷]+", " ", words), 2000)
+    words = plain(re.split("× |error: ", words, maxsplit=1)[-1], 2000)
+    first, *causes = words.split(" Caused by: ")  # the last one says why: No space left on device
+    words = plain(first + (f": {causes[-1].rsplit(': ', 1)[-1]}" if causes else ""), 300).rstrip(".")
+    return "wrong checksum: what was downloaded is not our file" if "Hash mismatch" in words \
+        else f"uv could not do it: {words}"
+
+
 def run_uv(*args, env: dict | None = None) -> str:
     """uv's output; Failed with its last words when it could not."""
     program = uv()
@@ -326,15 +338,7 @@ def run_uv(*args, env: dict | None = None) -> str:
     except (OSError, subprocess.SubprocessError) as e:
         raise Failed(f"uv did not run: {plain(str(e))}") from e
     if done.returncode:
-        words = done.stderr
-        if "Traceback (most" in words:  # not uv's: the program it started; what went wrong is the last line
-            words = words.strip().splitlines()[-1]
-        words = plain(re.sub("[├╰│─▶╵╷]+", " ", words), 2000)
-        words = plain(re.split("× |error: ", words, maxsplit=1)[-1], 2000)
-        first, *causes = words.split(" Caused by: ")  # the last one says why: No space left on device
-        words = plain(first + (f": {causes[-1].rsplit(': ', 1)[-1]}" if causes else ""), 300).rstrip(".")
-        raise Failed("wrong checksum: what was downloaded is not our file" if "Hash mismatch" in words
-                     else f"uv could not do it: {words}")
+        raise Failed(uvs_words(done.stderr))
     return done.stdout
 
 

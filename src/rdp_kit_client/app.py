@@ -2173,13 +2173,13 @@ class App(ttk.Frame):
     def _update_now(self, newer: updates.Newer):
         """The press, and the only way an update ever starts: fetched and checked beside the window;
         then the window closes and the new version opens. Never while a session runs."""
-        waits = tr("Not while a connection is open. End it, then press Update now.")
+        def busy() -> str:
+            if self.sessions or update.session_runs():
+                return tr("Not while a connection is open. End it, then press Update now.")
+            return ""
 
-        def busy() -> bool:
-            return bool(self.sessions) or update.session_runs()
-
-        if busy():
-            self.update_note.configure(text=waits)
+        if why := busy():
+            self.update_note.configure(text=why)
             return
         self.updating = True
         self.update_button.state(["disabled"])
@@ -2203,27 +2203,29 @@ class App(ttk.Frame):
                 return
             self.updating = False
             self.update_button.state(["!disabled"])
-            folder, problem = answer[0]
+            prepared, problem = answer[0]
             if problem:
                 self._log(f"not updated to {newer.version}: {problem}")
                 self.update_note.configure(text=tr("Not updated, nothing was changed: {problem}", problem=problem))
             # one was opened meanwhile, or in another window while the question about unsaved changes waited
-            elif busy() or (leave := self._may_leave()) and busy():
-                shutil.rmtree(folder, ignore_errors=True)
-                self.update_note.configure(text=waits)
+            elif why := busy() or (leave := self._may_leave()) and busy():
+                prepared.drop()
+                self.update_note.configure(text=why)
             elif not leave:
-                shutil.rmtree(folder, ignore_errors=True)
+                prepared.drop()
                 self.update_note.configure(text="")
             else:
-                self._close_for(newer, folder)
+                self._close_for(prepared)
 
         wait()
 
-    def _close_for(self, newer: updates.Newer, folder: Path):
+    def _close_for(self, prepared: update.Prepared):
+        """What puts the new version in place runs and has said so; it goes on once this window is gone."""
+        self.prepared = prepared  # its pipe stays open until this process ends
         try:
-            self.helper = update.hand_over(newer, folder)
+            prepared.go()
         except OSError as e:
-            shutil.rmtree(folder, ignore_errors=True)
+            prepared.drop()
             self.update_note.configure(text=tr("Not updated, nothing was changed: {problem}", problem=e))
             return
         self.keyring.close(timeout=3)

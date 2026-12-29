@@ -8,7 +8,7 @@ import subprocess
 import pytest
 from fake_index import index  # noqa: F401  (a fixture)
 from fake_releases import HAVE, NEW, fake  # noqa: F401  (a fixture)
-from test_update_app import pump_until
+from test_update_app import PRESS, pump_until, rest
 
 from rdp_kit_client import updates
 
@@ -69,3 +69,41 @@ def test_pypi_is_ahead_of_github(index):  # noqa: F811
     index.releases.pop(0)
     done = index.run("update")
     assert done.returncode == 0 and index.version() == NEW, done.stdout
+
+
+# --- the window closes only when somebody goes on ------------------------------------------------------
+
+
+@pytest.mark.parametrize("fault, words", [
+    ("shutil.rmtree(folder / 'cache')", "uv could not do it"),
+    ("update.FINISH = '--no-such'", "unknown option --no-such")], ids=["uv", "the new version"])
+def test_a_helper_that_does_not_start_is_said_before_the_window_closes(index, fault, words):  # noqa: F811
+    index.publish(HAVE)
+    index.install(HAVE)
+    index.publish(NEW)
+    script = f'''
+import shutil
+from rdp_kit_client import __version__, update, updates
+get = updates.get
+def broken(newer, folder):
+    get(newer, folder)
+    {fault}
+updates.get = broken
+try:
+    update.prepare(updates.look(__version__))
+except updates.Failed as e:
+    print("SAID", e)
+'''
+    done = subprocess.run([str(prefix_of(index) / "bin" / "python"), "-c", script], env=index.env, timeout=120,
+                          capture_output=True, encoding="utf-8")
+    assert done.stdout.startswith("SAID ") and words in done.stdout, done.stdout + done.stderr
+    assert index.version() == HAVE and not rest(index)
+
+
+def test_a_helper_that_is_not_needed_after_all_changes_nothing(index):  # noqa: F811
+    index.publish(HAVE)
+    index.install(HAVE)
+    index.publish(NEW)
+    script = PRESS.replace('.go()', ".drop()")
+    done = subprocess.run([str(prefix_of(index) / "bin" / "python"), "-c", script], env=index.env, timeout=120)
+    assert done.returncode == 0 and index.version() == HAVE and not rest(index)

@@ -33,7 +33,7 @@ import sys, time
 from pathlib import Path
 from rdp_kit_client import __version__, update, updates
 newer = updates.look(__version__)
-update.hand_over(newer, update.prepare(newer))
+update.prepare(newer).go()
 print("handed over", flush=True)
 time.sleep(1.5)
 '''
@@ -171,15 +171,18 @@ def pressable(released, monkeypatch, tmp_path):  # noqa: F811
     did = []
     folder = tmp_path / "update-x"
 
+    class Prepared(update.Prepared):
+        def go(self, window=True, lost=""):
+            did.append(("hand over", self.newer.version))
+
     def prepare(newer):
         did.append(("prepare", newer.version))
         folder.mkdir()
-        return folder
+        return Prepared(newer, folder)
 
     monkeypatch.setattr(update, "can", lambda: True)
     monkeypatch.setattr(update, "session_runs", lambda: False)
     monkeypatch.setattr(update, "prepare", prepare)
-    monkeypatch.setattr(update, "hand_over", lambda newer, folder: did.append(("hand over", newer.version)))
     return did, folder
 
 

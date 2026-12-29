@@ -4,7 +4,8 @@ First the new version is fetched, checked and started once in a folder of its ow
 until then nothing that is installed has changed. Then, by the way it was installed:
 - uv tool install: a program can't be replaced while it runs (Windows holds its files), so the
   window closes and the new version, out of that folder, waits for that, puts itself in place
-  (updates.put) and starts the window again. That helper is this module's finish().
+  (updates.put) and starts the window again. That helper is this module's finish(). It runs already,
+  and has said so, when the window closes; when no window can be opened any more, it says that.
 - uvx: nothing is installed; the new version goes into uv's cache and is what starts from then on.
 - any other way: only the command is shown.
 """
@@ -17,7 +18,9 @@ import os
 import shutil
 import subprocess
 import sys
+import threading
 import time
+from dataclasses import dataclass
 from pathlib import Path
 
 from rdp_kit_client import __version__, updates
@@ -26,6 +29,8 @@ from rdp_kit_client.sessionlog import logs_dir
 
 FINISH = "_finish-update"  # start.py hands it to finish()
 RESULT = ENV + "UPDATED"  # how it ended, for the window that starts after it: "from <old>" or "failed <why>"
+READY = "ready"  # the helper's one word: it runs, and waits for the window to close
+WAIT_READY = 120.0  # seconds for that word
 WAIT_WINDOW = 60.0  # and for the new window to come
 WAIT_FREE = 60.0  # seconds for Windows to let go of the old program's files
 
@@ -53,37 +58,80 @@ def session_runs() -> bool:
         return e.errno == errno.ETXTBSY or (sys.platform == "win32" and isinstance(e, PermissionError))
 
 
-def prepare(newer: updates.Newer) -> Path:
-    """The new version fetched, checked and tried; Failed when not, and then nothing has changed."""
+@dataclass
+class Prepared:
+    """The new version, fetched, checked and tried, and what waits to put it in place."""
+    newer: updates.Newer
+    folder: Path
+    helper: subprocess.Popen | None = None
+
+    def go(self, window: bool = True) -> None:
+        """What was prepared happens once this program has ended: the helper waits for the end of its
+        stdin, which comes with the end of this process, however that comes."""
+        if self.helper is None:  # uvx: the new version simply starts
+            subprocess.Popen(_uvx(self.newer) + [updates.NAME], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL, env=os.environ | {RESULT: f"from {__version__}"}, **ALONE)
+            return
+        # through the pipe, not on the command line, where every user of this computer could read it
+        work = {"version": self.newer.version, "have": __version__, "folder": str(self.folder), "prefix": sys.prefix,
+                "window": window, "env": dict(os.environ)}
+        self.helper.stdin.write(json.dumps(work).encode("utf-8"))
+        self.helper.stdin.flush()
+
+    def drop(self) -> None:
+        """Not now."""
+        if self.helper is not None:
+            _let_go(self.helper)
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+
+ALONE = {"start_new_session": True, "creationflags": getattr(subprocess, "CREATE_NO_WINDOW", 0)}
+
+
+def _uvx(newer: updates.Newer) -> list[str]:
+    return [updates.uv(), "tool", "run", "--from", f"{updates.NAME}=={newer.version}"]
+
+
+def _let_go(helper: subprocess.Popen) -> None:
+    """A helper that was given no work ends without touching anything."""
+    try:
+        helper.stdin.close()
+        helper.wait(5)
+    except (OSError, subprocess.SubprocessError):
+        helper.kill()
+
+
+def _helper(newer: updates.Newer, folder: Path) -> subprocess.Popen:
+    """finish() of the new version, running and waiting for work; Failed when it doesn't come to that."""
+    with (folder / "helper.log").open("wb") as log:
+        helper = subprocess.Popen([updates.uv(), *updates.new_version(newer, folder, FINISH)], stdin=subprocess.PIPE,
+                                  stdout=subprocess.PIPE, stderr=log, cwd=Path.home(), **ALONE)
+    said: list[bytes] = []
+    listen = threading.Thread(target=lambda: said.append(helper.stdout.readline()), daemon=True)
+    listen.start()
+    listen.join(WAIT_READY)
+    if said and said[0].strip() == READY.encode():
+        return helper
+    _let_go(helper)
+    words = (folder / "helper.log").read_text(encoding="utf-8", errors="replace")
+    raise updates.Failed(updates.uvs_words(words) if words.strip() else
+                         f"version {newer.version} can't be put in place: it doesn't start")
+
+
+def prepare(newer: updates.Newer, helper: bool = True) -> Prepared:
+    """The new version fetched, checked and tried, and the helper waiting; Failed when not, and then
+    nothing has changed."""
     folder = updates.new_folder(logs_dir().parent)
     try:
         updates.get(newer, folder)
         if updates.way()[0] == updates.UVX:  # into the cache uvx starts from, held against the same SHA-256
             updates.fetched(newer, folder)
+            updates.run_uv(*_uvx(newer)[1:], "python", "-I", "-c", updates.START)
+            helper = False
+        return Prepared(newer, folder, _helper(newer, folder) if helper else None)
     except BaseException:
         shutil.rmtree(folder, ignore_errors=True)
         raise
-    return folder
-
-
-def hand_over(newer: updates.Newer, folder: Path, window: bool = True) -> subprocess.Popen:
-    """Starts what goes on once this program has ended: it waits for the end of its stdin, which
-    comes with the end of this process, however that comes."""
-    env = os.environ | {RESULT: f"from {__version__}"}
-    options = {"stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL, "start_new_session": True,
-               "creationflags": getattr(subprocess, "CREATE_NO_WINDOW", 0)}
-    if updates.way()[0] == updates.UVX:
-        shutil.rmtree(folder, ignore_errors=True)
-        return subprocess.Popen([updates.uv(), "tool", "run", "--from", f"{updates.NAME}=={newer.version}",
-                                 updates.NAME], stdin=subprocess.DEVNULL, env=env, **options)
-    helper = subprocess.Popen([updates.uv(), *updates.new_version(newer, folder, FINISH)], stdin=subprocess.PIPE,
-                              **options)
-    # through the pipe, not on the command line, where every user of this computer could read it
-    work = {"version": newer.version, "have": __version__, "folder": str(folder), "prefix": sys.prefix,
-            "window": window, "env": dict(os.environ)}
-    helper.stdin.write(json.dumps(work).encode("utf-8"))
-    helper.stdin.flush()
-    return helper
 
 
 def _free(prefix: Path) -> bool:
@@ -128,8 +176,12 @@ def _opens(prefix: Path, env: dict) -> bool:
 
 def finish() -> int:
     """The helper: the new version, out of its folder, once the old one has ended. Older versions
-    write what it reads here, so a later version still takes all of these fields."""
-    work = json.loads(sys.stdin.buffer.read().decode("utf-8"))
+    write what it reads here, so a later version still says READY first and takes all of these fields."""
+    print(READY, flush=True)
+    given = sys.stdin.buffer.read()
+    if not given:  # not now, after all
+        return 1
+    work = json.loads(given.decode("utf-8"))
     prefix, folder = Path(work["prefix"]), Path(work["folder"])
     result = f"from {work['have']}"
     try:
@@ -174,9 +226,10 @@ def main() -> int:
             say("Not now: a connection is open. End it, then run this again. Nothing was changed.")
             return 1
         say("Getting it and checking it…")
-        folder = prepare(newer)
-        if kind == updates.TOOL and os.name == "nt":  # this very program is in the way
-            hand_over(newer, folder, window=False)
+        prepared = prepare(newer, helper=os.name == "nt")
+        folder = prepared.folder
+        if prepared.helper:  # this very program is in the way
+            prepared.go(window=False)
             say(f"Version {newer.version} is checked, and is put in place once this command has ended. In a minute "
                 f"`{updates.NAME} --version` says which one is there; if it is still {__version__}, it did not work.")
             return 0
@@ -184,7 +237,7 @@ def main() -> int:
             untouched = ""  # put says itself which version is there
             updates.put(newer, folder, Path(sys.prefix), __version__)
         shutil.rmtree(folder, ignore_errors=True)
-    except updates.Failed as e:
+    except (updates.Failed, OSError) as e:
         say(f"Not updated: {e}.{untouched}")
         return 1
     say(f"Version {newer.version} starts from now on; a window that is open stays the old one until you close it.\n"
