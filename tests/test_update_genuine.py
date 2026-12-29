@@ -188,6 +188,7 @@ def test_uvs_words_are_whole(monkeypatch):
         updates.run_uv("tool", "install")
 
 
+@pytest.mark.skipif(os.name == "nt", reason="Windows never deletes the folder a program is in")
 def test_a_folder_that_is_gone_since_is_no_reason_to_fail(monkeypatch, tmp_path):
     (tmp_path / "gone").mkdir()
     monkeypatch.chdir(tmp_path / "gone")
