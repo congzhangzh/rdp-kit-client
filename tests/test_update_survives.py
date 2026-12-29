@@ -150,6 +150,7 @@ def test_uv_fails_and_takes_the_folder_away(index, system, meanwhile):  # noqa: 
     pump_until(lambda: not rest(index))
 
 
+@pytest.mark.skipif(getattr(os, "geteuid", lambda: 1)() == 0, reason="root writes into a read-only folder too")
 def test_a_launcher_uv_cannot_replace(index):  # noqa: F811
     """The real uv then removes the whole folder of the tool."""
     index.publish(HAVE)
