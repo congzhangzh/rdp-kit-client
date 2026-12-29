@@ -599,8 +599,6 @@ TEXTS = {
             "服务器上的屏幕",
         "Round button":
             "圆形按钮",
-        "Bar at the top":
-            "顶部的工具条",
         "As I left it in the session":
             "和我在会话中的设置一样",
         "On the right":
@@ -611,8 +609,6 @@ TEXTS = {
             "隐藏",
         "In a session: the button at the edge of the window opens the panel. Ctrl+Alt+0 opens it too, also when the button is hidden.":
             "在会话中：窗口边缘的按钮会打开面板。按 Ctrl+Alt+0 也能打开，隐藏按钮时同样有效。",
-        "In a session: point at the top edge of the window. The bar has the screens, full screen, Ctrl+Alt+Del and Disconnect.":
-            "在会话中：把鼠标移到窗口的上边缘。工具条里有屏幕、全屏、Ctrl+Alt+Del 和断开连接。",
         "Another desktop":
             "换一个桌面",
         "GNOME, KDE Plasma, sway or Soul: run this on the Linux server, with gnome, plasma, sway or soul at the end. Your next new session uses it.":
@@ -633,8 +629,8 @@ TEXTS = {
             "服务器版本太旧，不支持此选项，已按自己的规则处理，屏幕可能已改变。",
         "This server doesn't know this choice and decides about the screens itself.":
             "此服务器不支持此选项，屏幕由它自己决定。",
-        "This server can't show only the screens you ticked, so all of them are shown. To look at one, clear the ticks in Screens to show, connect again, and pick the screen during the session: in the round button's panel, or in the bar at the top.":
-            "此服务器不能只显示您勾选的屏幕，所以显示了全部屏幕。要只看一个屏幕，请在“要显示的屏幕”里取消勾选，重新连接，然后在会话中选择屏幕：在圆形按钮的面板里，或在顶部的工具栏里。",
+        "This server can't show only the screens you ticked, so all of them are shown. To look at one, clear the ticks in Screens to show, connect again, and pick the screen during the session, in the round button's panel.":
+            "此服务器不能只显示您勾选的屏幕，所以显示了全部屏幕。要只看一个屏幕，请在“要显示的屏幕”里取消勾选，重新连接，然后在会话中用圆形按钮的面板选择屏幕。",
         "{session}: {said}":
             "{session}：{said}",
         "This client is too old for this choice of screens on the server (it has no /screens-on-server). Update the client, or choose Auto.":
@@ -1090,8 +1086,6 @@ TEXTS = {
             "サーバー上の画面",
         "Round button":
             "丸いボタン",
-        "Bar at the top":
-            "上のバー",
         "As I left it in the session":
             "セッションで最後に使った状態",
         "On the right":
@@ -1102,8 +1096,6 @@ TEXTS = {
             "隠す",
         "In a session: the button at the edge of the window opens the panel. Ctrl+Alt+0 opens it too, also when the button is hidden.":
             "セッション中: ウィンドウの端のボタンでパネルが開きます。Ctrl+Alt+0 でも開き、ボタンを隠していても使えます。",
-        "In a session: point at the top edge of the window. The bar has the screens, full screen, Ctrl+Alt+Del and Disconnect.":
-            "セッション中: ウィンドウの上端にポインターを合わせます。バーには画面、全画面、Ctrl+Alt+Del、切断があります。",
         "Another desktop":
             "別のデスクトップ",
         "GNOME, KDE Plasma, sway or Soul: run this on the Linux server, with gnome, plasma, sway or soul at the end. Your next new session uses it.":
@@ -1124,8 +1116,8 @@ TEXTS = {
             "このサーバーは古く、この設定に対応していません。サーバー側の規則で処理したため、画面が変わった可能性があります。",
         "This server doesn't know this choice and decides about the screens itself.":
             "このサーバーはこの設定に対応していません。画面はサーバーが決めます。",
-        "This server can't show only the screens you ticked, so all of them are shown. To look at one, clear the ticks in Screens to show, connect again, and pick the screen during the session: in the round button's panel, or in the bar at the top.":
-            "このサーバーは選んだ画面だけを表示できないため、すべての画面を表示しています。1つだけ見るには、「表示する画面」のチェックを外して接続し直し、セッション中に画面を選んでください。丸いボタンのパネル、または上部のバーで選べます。",
+        "This server can't show only the screens you ticked, so all of them are shown. To look at one, clear the ticks in Screens to show, connect again, and pick the screen during the session, in the round button's panel.":
+            "このサーバーは選んだ画面だけを表示できないため、すべての画面を表示しています。1つだけ見るには、「表示する画面」のチェックを外して接続し直し、セッション中に丸いボタンのパネルで画面を選んでください。",
         "{session}: {said}":
             "{session}: {said}",
         "This client is too old for this choice of screens on the server (it has no /screens-on-server). Update the client, or choose Auto.":
@@ -1582,8 +1574,6 @@ TEXTS = {
             "Écrans sur le serveur",
         "Round button":
             "Bouton rond",
-        "Bar at the top":
-            "Barre du haut",
         "As I left it in the session":
             "Comme je l'ai laissé dans la session",
         "On the right":
@@ -1594,8 +1584,6 @@ TEXTS = {
             "Masqué",
         "In a session: the button at the edge of the window opens the panel. Ctrl+Alt+0 opens it too, also when the button is hidden.":
             "Pendant une session : le bouton au bord de la fenêtre ouvre le panneau. Ctrl+Alt+0 l'ouvre aussi, même quand le bouton est masqué.",
-        "In a session: point at the top edge of the window. The bar has the screens, full screen, Ctrl+Alt+Del and Disconnect.":
-            "Pendant une session : placez le pointeur sur le bord supérieur de la fenêtre. La barre contient les écrans, le plein écran, Ctrl+Alt+Suppr et la déconnexion.",
         "Another desktop":
             "Autre bureau",
         "GNOME, KDE Plasma, sway or Soul: run this on the Linux server, with gnome, plasma, sway or soul at the end. Your next new session uses it.":
@@ -1616,8 +1604,8 @@ TEXTS = {
             "Ce serveur est trop ancien pour ce choix et a suivi sa propre règle. Les écrans ont peut-être changé.",
         "This server doesn't know this choice and decides about the screens itself.":
             "Ce serveur ne connaît pas ce choix ; il gère lui-même les écrans.",
-        "This server can't show only the screens you ticked, so all of them are shown. To look at one, clear the ticks in Screens to show, connect again, and pick the screen during the session: in the round button's panel, or in the bar at the top.":
-            "Ce serveur ne peut pas afficher seulement les écrans cochés ; ils sont donc tous affichés. Pour n'en voir qu'un, décochez-les dans « Écrans à afficher », reconnectez-vous, puis choisissez l'écran pendant la session : dans le panneau du bouton rond ou dans la barre en haut.",
+        "This server can't show only the screens you ticked, so all of them are shown. To look at one, clear the ticks in Screens to show, connect again, and pick the screen during the session, in the round button's panel.":
+            "Ce serveur ne peut pas afficher seulement les écrans cochés ; ils sont donc tous affichés. Pour n'en voir qu'un, décochez-les dans « Écrans à afficher », reconnectez-vous, puis choisissez l'écran pendant la session, dans le panneau du bouton rond.",
         "{session}: {said}":
             "{session} : {said}",
         "This client is too old for this choice of screens on the server (it has no /screens-on-server). Update the client, or choose Auto.":

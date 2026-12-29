@@ -167,8 +167,8 @@ SCREEN_WINDOWS_SINCE = "20261202.21"
 # this device's own view of the server's screens: all, or one, and the top bar's Screens picks it
 # (the client, which asks the server for nothing; the last pick is kept in server_memory.py)
 VIEW_SCREEN = "/sdl-screen"
-# the session's own control: a round button on Linux, a bar at the top elsewhere. What the user
-# last did in a session, or one of these from here; the client takes the same words on every system
+# the session's own control: a round button that opens a panel. What the user last did in a
+# session, or one of these from here
 BUTTON_ARG = "/sdl-topbar"
 BUTTON_KEPT, BUTTON_RIGHT, BUTTON_LEFT, BUTTON_HIDDEN = "", "on,right", "on,left", "off"
 BUTTON_LABELS = {BUTTON_KEPT: "As I left it in the session", BUTTON_RIGHT: "On the right",
@@ -452,7 +452,7 @@ def codec_first_args(v: dict) -> list[str]:
 
 
 def button_args(v: dict) -> list[str]:
-    """Where the session's round button (Linux) or top bar is: nothing for "as I left it"."""
+    """Where the session's round button is: nothing for "as I left it"."""
     place = v.get("session_button", BUTTON_KEPT)
     return [f"{BUTTON_ARG}:{place}"] if place in BUTTON_LABELS and place else []
 
@@ -2619,14 +2619,11 @@ class App(ttk.Frame):
         self._screens_mode_state()
         self._screens_section(f, 17)
         self._desktop_hint(f, 18)
-        bar = IS_WIN or IS_MAC
-        self._row(f, 20, tr("Bar at the top") if bar else tr("Round button"),
+        self._row(f, 20, tr("Round button"),
                   self._choices(f, "session_button", list(BUTTON_LABELS), state="readonly",
                                 labels=BUTTON_LABELS), "session_button")
-        ttk.Label(f, text=tr("In a session: point at the top edge of the window. The bar has the "
-                             "screens, full screen, Ctrl+Alt+Del and Disconnect.") if bar else
-                  tr("In a session: the button at the edge of the window opens the panel. "
-                     "Ctrl+Alt+0 opens it too, also when the button is hidden."),
+        ttk.Label(f, text=tr("In a session: the button at the edge of the window opens the panel. "
+                             "Ctrl+Alt+0 opens it too, also when the button is hidden."),
                   foreground="gray", wraplength=460, justify="left").grid(
             row=21, column=1, sticky="w")
         # the memory follows the connection in the form: its name, or its server
