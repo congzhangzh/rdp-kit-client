@@ -5,6 +5,13 @@ Before a tag, rename "Unreleased" to that version: a release without its section
 before anything is published. The window shows these notes under *About*.
 Releases before 2026-11-07 had `0.x` tags; their sections keep those versions, with the date.
 
+## 20261229.4
+
+- About: Check for updates, and a switch to look for them once a day. Off by default. In a terminal: `rdp-kit-client update --check`.
+- Windows: a session has the round button as on Linux, with switches for sound, microphone and each camera. The switches were tried on Linux only so far.
+- Linux: USB devices can be switched during a session, from the round button.
+- How to update: `uvx rdp-kit-client@latest`; if you installed it, `uv tool install rdp-kit-client@latest`.
+
 ## 20261229.3
 
 - Linux: sound, microphone and each camera can be switched during a session, from the round button. A camera you plug in is offered to you, never taken by itself. A choice lasts until you close the app.
