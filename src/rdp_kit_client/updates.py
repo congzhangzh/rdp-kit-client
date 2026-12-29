@@ -473,8 +473,9 @@ def waits(prefix: Path) -> bool:
 
 
 def put(newer: Newer, folder: Path, prefix: Path, have: str) -> None:
-    """`uv tool install <name>@latest` for the installation in prefix, out of what get checked and
-    with no network, so it can be no other file. The old one stays beside it until the new one has run
+    """`uv tool install --upgrade <name>` for the installation in prefix, out of what get checked and
+    with no network, so it can be no other file. (Not <name>@latest: that fails when PyPI has a version
+    already that GitHub doesn't show yet.) The old one stays beside it until the new one has run
     (settled), and is put back when it doesn't start here."""
     text = receipt(prefix)
     env = os.environ | {"UV_TOOL_DIR": str(prefix.parent)}
@@ -491,8 +492,8 @@ def put(newer: Newer, folder: Path, prefix: Path, have: str) -> None:
     except (OSError, shutil.Error) as e:
         raise Failed(f"{plain(str(e))}. Version {have} is still here") from e
     try:
-        run_uv("tool", "install", "--offline", *COPY, "--cache-dir", folder / "cache",
-               *(["--python", python[1]] if python else []), f"{NAME}@latest", env=env)
+        run_uv("tool", "install", "--offline", "--upgrade", *COPY, "--cache-dir", folder / "cache",
+               *(["--python", python[1]] if python else []), NAME, env=env)
         there = prefix / "Lib" if os.name == "nt" else next((prefix / "lib").glob("python*"), prefix)
         problem = "wrong checksum: another file was put in place" \
             if not checked(folder, there / "site-packages" / MODULE) else "" if _starts(prefix, newer.version) \
