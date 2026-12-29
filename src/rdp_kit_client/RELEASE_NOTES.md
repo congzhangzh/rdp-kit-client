@@ -5,6 +5,14 @@ Before a tag, rename "Unreleased" to that version: a release without its section
 before anything is published. The window shows these notes under *About*.
 Releases before 2026-11-07 had `0.x` tags; their sections keep those versions, with the date.
 
+## 20261229.3
+
+- Linux: sound, microphone and each camera can be switched during a session, from the round button. A camera you plug in is offered to you, never taken by itself. A choice lasts until you close the app.
+- Display shows the command that changes the desktop of a Linux server, ready to copy. Below it, Round button (Windows and Mac: Bar at the top) sets where the session's own control is, or hides it.
+- `rdp-kit-client hub connect`: the two computers talk straight to each other where their networks allow it, else through the hub; the terminal says which way it is.
+- How to update: `uvx rdp-kit-client@latest`; if you installed it, `uv tool install rdp-kit-client@latest`.
+- Linux and Windows only: GitHub had no Mac free when this version was built. On a Mac you keep getting the version before.
+
 ## 20261229.2
 
 - The app has no change you will notice. It comes out together with a new Linux server, which can give back the memory of a desktop nobody uses.
