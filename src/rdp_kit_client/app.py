@@ -167,6 +167,12 @@ SCREEN_WINDOWS_SINCE = "20261202.21"
 # this device's own view of the server's screens: all, or one, and the top bar's Screens picks it
 # (the client, which asks the server for nothing; the last pick is kept in server_memory.py)
 VIEW_SCREEN = "/sdl-screen"
+# the session's own control: a round button on Linux, a bar at the top elsewhere. What the user
+# last did in a session, or one of these from here; the client takes the same words on every system
+BUTTON_ARG = "/sdl-topbar"
+BUTTON_KEPT, BUTTON_RIGHT, BUTTON_LEFT, BUTTON_HIDDEN = "", "on,right", "on,left", "off"
+BUTTON_LABELS = {BUTTON_KEPT: "As I left it in the session", BUTTON_RIGHT: "On the right",
+                 BUTTON_LEFT: "On the left", BUTTON_HIDDEN: "Hidden"}
 MIN_SCALE, MAX_SCALE = 50, 400
 FIELDS = {  # name -> default; everything a saved connection stores
     "client": AUTO, "host": "", "port": "", "user": "", "domain": "", "gateway": "",
@@ -180,6 +186,7 @@ FIELDS = {  # name -> default; everything a saved connection stores
     "pre_cleanup": True, "pre_wait_kind": WAIT_PORT, "pre_wait": "", "pre_timeout": "", "post": "",
     "remember_password": True, "usb": "", "folders": "", "cameras": "",
     "server_screens": "", "server_windows": False, "screens_on_server": srvscreens.AUTO,
+    "session_button": BUTTON_KEPT,
 }
 PLACEHOLDERS = "%h host   %p port   %u user   %L a free local port   %% a %"
 WAIT_KINDS = (WAIT_PORT, WAIT_OUTPUT, WAIT_TIME)
@@ -442,6 +449,12 @@ def codec_first_args(v: dict) -> list[str]:
         return [f"{CODEC_FIRST}:software"]
     gpu = re.match(r"\s*(\d+)(\s|$)", v["gpu"])
     return [f"{CODEC_FIRST}:hardware:{gpu[1]}"] if gpu else []
+
+
+def button_args(v: dict) -> list[str]:
+    """Where the session's round button (Linux) or top bar is: nothing for "as I left it"."""
+    place = v.get("session_button", BUTTON_KEPT)
+    return [f"{BUTTON_ARG}:{place}"] if place in BUTTON_LABELS and place else []
 
 
 def scale_ok(scale: str) -> bool:
@@ -1137,6 +1150,7 @@ def build_args(v: dict, password: str, values: dict | None = None,
         args.append(codec_list.STRICT_ARG)
     args += codec_first_args(v)
     args += hidpi_args(v)
+    args += button_args(v)
     if v["stats"]:  # the SDL3 client's overlay: codec, frames per second, bandwidth, round trip
         args.append(STATS_ARG)
         if server_stats:  # and what the server measured
@@ -2466,6 +2480,16 @@ class App(ttk.Frame):
         self._screens_mode_state()
         self._screens_section(f, 17)
         self._desktop_hint(f, 18)
+        bar = IS_WIN or IS_MAC
+        self._row(f, 20, tr("Bar at the top") if bar else tr("Round button"),
+                  self._choices(f, "session_button", list(BUTTON_LABELS), state="readonly",
+                                labels=BUTTON_LABELS), "session_button")
+        ttk.Label(f, text=tr("In a session: point at the top edge of the window. The bar has the "
+                             "screens, full screen, Ctrl+Alt+Del and Disconnect.") if bar else
+                  tr("In a session: the button at the edge of the window opens the panel. "
+                     "Ctrl+Alt+0 opens it too, also when the button is hidden."),
+                  foreground="gray", wraplength=460, justify="left").grid(
+            row=21, column=1, sticky="w")
         # the memory follows the connection in the form: its name, or its server
         for var in (self.name, self.vars["host"], self.vars["port"]):
             var.trace_add("write", lambda *_: self._memory_show())
@@ -3849,6 +3873,8 @@ class App(ttk.Frame):
     def _start(self, name: str, v: dict, client: str, password: str | None) -> bool:
         values = {"h": v["host"].strip(), "p": v["port"].strip() or "3389",
                   "u": v["user"].strip(), "L": str(free_port()), "%": "%"}
+        if not self._knows(client, BUTTON_ARG):  # an older client connects without it
+            v = {**v, "session_button": BUTTON_KEPT}
         try:
             server_stats = self._knows(client, SERVER_STATS_ARG)
             has_camera = self._has_camera(client)

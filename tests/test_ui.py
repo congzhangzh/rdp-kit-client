@@ -1795,3 +1795,14 @@ def test_the_display_page_shows_how_to_change_the_desktop(make_ui):
     find(ui.root, "desktop-copy").invoke()
     assert ui.root.clipboard_get() == "uvx rdp-kit-server desktop plasma"
     assert ui._form() == before
+
+
+def test_the_sessions_button_is_set_from_the_app(make_ui):
+    """Where the round button (Linux) or the top bar is: kept with the connection, and given to the
+    client that knows the option."""
+    from rdp_kit_client import app
+    ui = make_ui()
+    assert ui._form()["session_button"] == app.BUTTON_KEPT
+    ui.vars["session_button"].set(app.BUTTON_LEFT)
+    assert ui._form()["session_button"] == "on,left"
+    assert "/sdl-topbar:on,left" in app.build_args({**ui._form(), "host": "h"}, "", {})

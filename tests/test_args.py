@@ -522,3 +522,12 @@ def test_several_monitors_start_with_all_the_screens():
 
 def test_the_users_own_view_argument_wins():
     assert view_args("2", extra="/sdl-screen:3") == ["/sdl-screen:3"]
+
+
+@pytest.mark.parametrize("place, args", [
+    ("", []), ("on,right", ["/sdl-topbar:on,right"]), ("on,left", ["/sdl-topbar:on,left"]),
+    ("off", ["/sdl-topbar:off"]), ("elsewhere", [])])
+def test_the_place_of_the_sessions_button(place, args):
+    """Nothing on the line for "as I left it", nor for a word this version doesn't know."""
+    line = app.build_args({**app.FIELDS, "host": "h", "session_button": place}, "", {})
+    assert [a for a in line if a.startswith("/sdl-topbar")] == args

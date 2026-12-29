@@ -577,6 +577,22 @@ TEXTS = {
         "off": "关闭",
         "Screens on the server":
             "服务器上的屏幕",
+        "Round button":
+            "圆形按钮",
+        "Bar at the top":
+            "顶部的工具条",
+        "As I left it in the session":
+            "和我在会话中的设置一样",
+        "On the right":
+            "在右侧",
+        "On the left":
+            "在左侧",
+        "Hidden":
+            "隐藏",
+        "In a session: the button at the edge of the window opens the panel. Ctrl+Alt+0 opens it too, also when the button is hidden.":
+            "在会话中：窗口边缘的按钮会打开面板。按 Ctrl+Alt+0 也能打开，隐藏按钮时同样有效。",
+        "In a session: point at the top edge of the window. The bar has the screens, full screen, Ctrl+Alt+Del and Disconnect.":
+            "在会话中：把鼠标移到窗口的上边缘。工具条里有屏幕、全屏、Ctrl+Alt+Del 和断开连接。",
         "Another desktop":
             "换一个桌面",
         "GNOME, KDE Plasma, sway or Soul: run this on the Linux server, with gnome, plasma, sway or soul at the end. Your next new session uses it.":
@@ -1032,6 +1048,22 @@ TEXTS = {
         "off": "オフ",
         "Screens on the server":
             "サーバー上の画面",
+        "Round button":
+            "丸いボタン",
+        "Bar at the top":
+            "上のバー",
+        "As I left it in the session":
+            "セッションで最後に使った状態",
+        "On the right":
+            "右側",
+        "On the left":
+            "左側",
+        "Hidden":
+            "隠す",
+        "In a session: the button at the edge of the window opens the panel. Ctrl+Alt+0 opens it too, also when the button is hidden.":
+            "セッション中: ウィンドウの端のボタンでパネルが開きます。Ctrl+Alt+0 でも開き、ボタンを隠していても使えます。",
+        "In a session: point at the top edge of the window. The bar has the screens, full screen, Ctrl+Alt+Del and Disconnect.":
+            "セッション中: ウィンドウの上端にポインターを合わせます。バーには画面、全画面、Ctrl+Alt+Del、切断があります。",
         "Another desktop":
             "別のデスクトップ",
         "GNOME, KDE Plasma, sway or Soul: run this on the Linux server, with gnome, plasma, sway or soul at the end. Your next new session uses it.":
@@ -1488,6 +1520,22 @@ TEXTS = {
         "off": "désactivé",
         "Screens on the server":
             "Écrans sur le serveur",
+        "Round button":
+            "Bouton rond",
+        "Bar at the top":
+            "Barre du haut",
+        "As I left it in the session":
+            "Comme je l'ai laissé dans la session",
+        "On the right":
+            "À droite",
+        "On the left":
+            "À gauche",
+        "Hidden":
+            "Masqué",
+        "In a session: the button at the edge of the window opens the panel. Ctrl+Alt+0 opens it too, also when the button is hidden.":
+            "Pendant une session : le bouton au bord de la fenêtre ouvre le panneau. Ctrl+Alt+0 l'ouvre aussi, même quand le bouton est masqué.",
+        "In a session: point at the top edge of the window. The bar has the screens, full screen, Ctrl+Alt+Del and Disconnect.":
+            "Pendant une session : placez le pointeur sur le bord supérieur de la fenêtre. La barre contient les écrans, le plein écran, Ctrl+Alt+Suppr et la déconnexion.",
         "Another desktop":
             "Autre bureau",
         "GNOME, KDE Plasma, sway or Soul: run this on the Linux server, with gnome, plasma, sway or soul at the end. Your next new session uses it.":
