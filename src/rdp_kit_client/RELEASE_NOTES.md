@@ -5,6 +5,16 @@ Before a tag, rename "Unreleased" to that version: a release without its section
 before anything is published. The window shows these notes under *About*.
 Releases before 2026-11-07 had `0.x` tags; their sections keep those versions, with the date.
 
+## 20261230.1
+
+- "Update now": one press gets the newer version, checks it, closes the window and opens the new one. Never while a connection is open, and never by itself. In a terminal: `rdp-kit-client update`. If the new version doesn't open, the old one comes back.
+- The checksum of the download is checked against GitHub's and PyPI's. The signature is read, but not verified by us: the app takes PyPI's word that our own release workflow made the file.
+- If the computer goes off in the few seconds of the change, the app can be missing: `uv tool install --force rdp-kit-client@latest` repairs it. Not tried on a Mac.
+- Linux: the list of USB devices no longer opens them.
+- Windows: the app has two more protections underneath for USB devices; switching them during a session is still Linux only.
+- How to update to this version: `uvx rdp-kit-client@latest`; if you installed it, `uv tool install rdp-kit-client@latest`.
+- Linux and Windows only: GitHub had no Mac free when this version was built. On a Mac you keep getting the version before.
+
 ## 20261229.4
 
 - About: Check for updates, and a switch to look for them once a day. Off by default. In a terminal: `rdp-kit-client update --check`.
