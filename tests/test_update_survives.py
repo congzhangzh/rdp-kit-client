@@ -81,6 +81,7 @@ def test_the_python_stays_when_uv_would_take_another_one_today(index):  # noqa: 
     assert "version_info = 3.12" in updates.receipt(prefix_of(index), "pyvenv.cfg")
 
 
+@pytest.mark.skipif(not Path("/proc").is_dir(), reason="fake_windows finds the files in use in Linux's /proc")
 @pytest.mark.parametrize("stay, version, result", [
     (1.5, NEW, f"from {HAVE}"),
     (8, HAVE, "failed another window of the app is still open, or another program uses its files. "
