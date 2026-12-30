@@ -5,6 +5,14 @@ Before a tag, rename "Unreleased" to that version: a release without its section
 before anything is published. The window shows these notes under *About*.
 Releases before 2026-11-07 had `0.x` tags; their sections keep those versions, with the date.
 
+## 20261230.3
+
+- "One big screen" stays one screen. With two or more monitors the remote desktop became several screens again a few seconds after the start. Separate screens are unchanged. Not yet tried on two real monitors.
+- When you log out of Soul, our own small Linux desktop, the app closes instead of connecting again. It needs the server of this version and Soul 20261230.1 or newer.
+- Newer parts inside: SDL 3.4.22, dav1d 1.6.0 and zlib 1.4, which repairs security problems of older versions.
+- How to update to this version: "Update now", or `uvx rdp-kit-client@latest`; if you installed it, `uv tool install rdp-kit-client@latest`.
+- Linux and Windows only: GitHub had no Mac free when this version was built. On a Mac you keep getting the version before.
+
 ## 20261230.2
 
 - "Update now" checks the signature of the new version itself: it must be the one of our own release workflow. Wrong, or no way to check it: nothing is changed, and you are told why. It counts from the update after this one.
