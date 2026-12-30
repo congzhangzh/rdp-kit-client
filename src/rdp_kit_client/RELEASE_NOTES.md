@@ -5,6 +5,14 @@ Before a tag, rename "Unreleased" to that version: a release without its section
 before anything is published. The window shows these notes under *About*.
 Releases before 2026-11-07 had `0.x` tags; their sections keep those versions, with the date.
 
+## 20261230.2
+
+- "Update now" checks the signature of the new version itself: it must be the one of our own release workflow. Wrong, or no way to check it: nothing is changed, and you are told why. It counts from the update after this one.
+- The check uses PyPI's and Sigstore's own code, which `uv` gets at the first update (about 14 MB). It asks `tuf-repo-cdn.sigstore.dev` for the trusted keys; where a network blocks that, the message names the command without this check.
+- On Windows on ARM, RISC-V and Macs with an Intel processor that code doesn't exist: only the checksum counts there, and the app says so before you press.
+- How to update to this version: "Update now", or `uvx rdp-kit-client@latest`; if you installed it, `uv tool install rdp-kit-client@latest`.
+- Linux and Windows only: GitHub had no Mac free when this version was built. On a Mac you keep getting the version before.
+
 ## 20261230.1
 
 - "Update now": one press gets the newer version, checks it, closes the window and opens the new one. Never while a connection is open, and never by itself. In a terminal: `rdp-kit-client update`. If the new version doesn't open, the old one comes back.
