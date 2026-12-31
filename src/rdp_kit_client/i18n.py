@@ -590,6 +590,8 @@ TEXTS = {
             "客户端按这个顺序提供勾选的编解码器，服务器选第一个它能发的。4:4:4 让彩色文字清晰；10 位让渐变更平滑。",
         "Automatic: the client's default order. Change any row to make the list your own.":
             "自动：客户端的默认顺序。改动任意一行，列表就按你的来。",
+        "HEVC in 4:4:4, for sharp text: this computer's hardware and this server can both do it.":
+            "HEVC 用 4:4:4，文字更清晰：这台电脑的硬件和这台服务器都支持。",
         "Off: the older picture mode, without these codecs (an earlier setting). Change any row to use the list.":
             "关闭：较旧的画面方式，不用这些编解码器（以前的设置）。改动任意一行即可使用列表。",
         "Saved as /gfx:{value}, which this list can't show. Change any row to replace it.":
@@ -1095,6 +1097,8 @@ TEXTS = {
             "クライアントは、チェックしたコーデックをこの順番で示し、サーバーは送れる最初のものを選びます。4:4:4 は色付きの文字をくっきりさせ、10 ビットはグラデーションをなめらかにします。",
         "Automatic: the client's default order. Change any row to make the list your own.":
             "自動：クライアントの既定の順序です。どれかの行を変えると、自分のリストになります。",
+        "HEVC in 4:4:4, for sharp text: this computer's hardware and this server can both do it.":
+            "HEVC は 4:4:4 で、文字がくっきりします。このパソコンのハードウェアとこのサーバーの両方が対応しています。",
         "Off: the older picture mode, without these codecs (an earlier setting). Change any row to use the list.":
             "オフ：これらのコーデックを使わない、古い画面の方式です（以前の設定）。どれかの行を変えるとリストを使います。",
         "Saved as /gfx:{value}, which this list can't show. Change any row to replace it.":
@@ -1601,6 +1605,8 @@ TEXTS = {
             "Le client propose les codecs cochés dans cet ordre ; le serveur prend le premier qu'il peut envoyer. Le 4:4:4 garde le texte en couleur net ; le 10 bits donne des dégradés plus doux.",
         "Automatic: the client's default order. Change any row to make the list your own.":
             "Automatique : l'ordre par défaut du client. Changez une ligne pour en faire votre propre liste.",
+        "HEVC in 4:4:4, for sharp text: this computer's hardware and this server can both do it.":
+            "HEVC en 4:4:4, pour un texte net : le matériel de cet ordinateur et ce serveur en sont tous deux capables.",
         "Off: the older picture mode, without these codecs (an earlier setting). Change any row to use the list.":
             "Désactivé : l'ancien mode d'image, sans ces codecs (un ancien réglage). Changez une ligne pour utiliser la liste.",
         "Saved as /gfx:{value}, which this list can't show. Change any row to replace it.":

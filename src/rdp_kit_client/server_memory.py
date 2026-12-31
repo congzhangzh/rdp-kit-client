@@ -154,6 +154,15 @@ def codec_hint(row_id: str, i444: bool, abilities: list[Ability]) -> tuple[str, 
     return "other", "4:4:4" if any(a.chroma == 444 for a in on) else "4:2:0"
 
 
+def makes_hevc444(abilities: list[Ability]) -> bool:
+    """Whether the server makes HEVC 4:4:4 and loses nothing by it: where its hardware makes
+    4:2:0, its hardware makes 4:4:4 of the same bit depth too."""
+    hevc = [a for a in abilities if a.codec == "HEVC" and not a.off]
+    hardware = {(a.chroma, a.bits) for a in hevc if a.kind == "hardware"}
+    return any(a.chroma == 444 for a in hevc) and \
+        all((444, bits) in hardware for chroma, bits in hardware if chroma == 420)
+
+
 def pick_numbers(text: str) -> list[int]:
     """The screen numbers a saved pick names, once each, in order ("1,3" -> [1, 3])."""
     out: list[int] = []

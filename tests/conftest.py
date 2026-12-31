@@ -23,7 +23,7 @@ from keyring.errors import PasswordDeleteError
 # from before its ",windows", $FAKE_NO_TRANSPORT one from before /transport, $FAKE_NO_VIEW_SCREEN
 # one from before /sdl-screen, $FAKE_NO_SCREENS_MODE one from before /screens-on-server,
 # $FAKE_NO_CODEC_KEEP one from before /sdl-codec-keep, $FAKE_NO_AV_DEPTH one from before a bit depth
-# of AV1 and AV2. $FAKE_SAY is a
+# of AV1 and AV2, $FAKE_HEVC444 one with +gfx-hevc444. $FAKE_SAY is a
 # line it says once connected, and $FAKE_STAY the seconds it then stays. $FAKE_SLOW: the
 # seconds it takes to answer /version, /help, /codec-list and /list:monitor.
 FAKE_CLIENT = """
@@ -78,6 +78,8 @@ if sys.argv[1:] == ["/help"]:  # FreeRDP 3's; $FAKE_NO_STATS: no overlay, $FAKE_
         print("    /sdl-codec-keep: <file>           For a program that keeps connections and ")
     if not os.environ.get("FAKE_NO_AV_DEPTH"):
         print("    /gfx:...                          AV1:i444:10 and AV1:i420:10 ask for 10-bit AV1 ")
+    if os.environ.get("FAKE_HEVC444"):
+        print("    +gfx-hevc444                      Enable Offer HEVC 4:4:4 too when no codec is named")
     if not os.environ.get("FAKE_NO_TRANSPORT"):  # $FAKE_NO_TRANSPORT: one from before /transport
         print("    /transport:auto|quic|tcp+udp|tcp  How to reach the server, kept or the connection ends")
     if not os.environ.get("FAKE_NO_STATS"):

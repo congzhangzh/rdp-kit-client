@@ -498,23 +498,28 @@ def hidpi_args(v: dict) -> list[str]:
     return [f"{SDL_HIDPI}:{','.join(parts)}"] if parts else []
 
 
+def ask_decoders(client: str) -> tuple[list[str] | None, bool]:
+    """What the client's /codec-list says, asked once for both: list_decoders(), and whether a
+    hardware decoder takes HEVC 4:4:4 (codec_list.decodes_hevc444)."""
+    try:
+        done = subprocess.run([client, "/codec-list"], capture_output=True, text=True,
+                              encoding="utf-8", errors="replace",
+                              timeout=VERSION_TIMEOUT, **no_console())
+    except (OSError, subprocess.SubprocessError):
+        return None, False
+    lines = [line.strip() for line in done.stdout.splitlines()]
+    found = [line for line in lines if re.match(r"\d+ \S", line)]
+    told = bool(found) or (done.returncode == 0 and "no hardware video decoder" in lines)
+    return found if told else None, codec_list.decodes_hevc444(done.stdout)
+
+
 def list_decoders(client: str) -> list[str] | None:
     """The hardware video decoders the client's /codec-list names, a line each, its
     id first ("0 D3D11VA NVIDIA GeForce RTX 5070 Laptop GPU (AV1 4:2:0 decode)" on
     Windows, "0 VA-API <driver's vendor string> (/dev/dri/renderD128) (AV1 4:2:0 decode)"
     on Linux, VideoToolbox on a Mac); [] when it says there are none; None when it
     cannot be told (an older client)."""
-    try:
-        done = subprocess.run([client, "/codec-list"], capture_output=True, text=True,
-                              encoding="utf-8", errors="replace",
-                              timeout=VERSION_TIMEOUT, **no_console())
-    except (OSError, subprocess.SubprocessError):
-        return None
-    lines = [line.strip() for line in done.stdout.splitlines()]
-    found = [line for line in lines if re.match(r"\d+ \S", line)]
-    if found or (done.returncode == 0 and "no hardware video decoder" in lines):
-        return found
-    return None
+    return ask_decoders(client)[0]
 
 
 def decoder_of(line: str) -> tuple[bool, str] | None:
@@ -1106,7 +1111,7 @@ def build_args(v: dict, password: str, values: dict | None = None,
                usb: bool = True, usbip: list[str] | None = None,
                camera_pick: bool = True, screens: str | None = None,
                transport_known: bool = True, view: str | None = None,
-               keep_file: str | None = None) -> list[str]:
+               keep_file: str | None = None, hevc444: bool = False) -> list[str]:
     """Client arguments for the connection settings v, without the program name.
 
     values fills the placeholders in the proxy and the extra arguments. server_stats:
@@ -1125,6 +1130,7 @@ def build_args(v: dict, password: str, values: dict | None = None,
     view: what follows /sdl-screen: (App._view_arg), None for a client without it. Several
     monitors start with all of the screens: a pick there belongs to one monitor.
     keep_file: for a saved connection, where the window answers "Keep for this computer".
+    hevc444: with Default order, the client offers HEVC 4:4:4 too (App._hevc444).
     """
     v = {**FIELDS, **v}
     args = [f"/v:{v['host'].strip()}"]
@@ -1179,6 +1185,8 @@ def build_args(v: dict, password: str, values: dict | None = None,
         # 20261201.1 to 20261202.1 clients with the switch (_launch refuses an older one).
         # Default order names nothing: the server chooses.
         args.append(codec_list.STRICT_ARG)
+    elif gfx == codec_list.DEFAULT_SETTING and hevc444:
+        args.append(codec_list.OFFER_444_ARG)  # names nothing: the server still chooses
     args += codec_first_args(v)
     args += hidpi_args(v)
     args += button_args(v)
@@ -1816,6 +1824,7 @@ class Session:
                  usbip_lent: list[tuple[str, str]] | None = None, keep_file: str | None = None):
         Session.count += 1
         self.keep_file = keep_file  # where the window answers its "Keep for this computer"
+        self.hevc444 = False  # its Default order offers HEVC 4:4:4 too (App._hevc444)
         self.name = name
         self.label = f"{name} [{Session.count}]"
         self.v, self.values, self.argv, self.stdin, self.notes = v, values, argv, stdin, notes
@@ -2079,6 +2088,8 @@ class App(ttk.Frame):
         self.cannot_start: dict[str, str] = {}  # auto passes over these; asked at each Connect
         self.helps: dict[str, str] = {}  # client -> its /help, once it could be read
         self.decoders: dict[str, list[str]] = {}  # client -> its /codec-list, once known
+        self.decodes444: dict[str, bool] = {}  # client -> HEVC 4:4:4 in hardware, by the same
+        self.asked444: set[str] = set()  # clients asked for it because of a connection
         self.asking: set[str] = set()  # connections whose client programs are being asked
         self.buildconfigs: dict[str, str] = {}  # client -> its /buildconfig, once read
         self.asking_decoders: set[str] = set()  # clients asked for /codec-list right now
@@ -2859,7 +2870,8 @@ class App(ttk.Frame):
             return "the saved connection is not there any more"
         old = {k: saved.get(k, FIELDS[k]) for k in ("gfx", "gfx_order")}
         new = dict(zip(("gfx", "gfx_order"), codec_list.kept(
-            old["gfx"], old["gfx_order"], keep.codec, keep.chroma, keep.bits)))
+            old["gfx"], old["gfx_order"], keep.codec, keep.chroma, keep.bits,
+            session.hevc444)))
         self.saved[session.name] = {**saved, **new}
         try:
             self._write_saved(refresh=False)
@@ -2995,13 +3007,63 @@ class App(ttk.Frame):
                                "picks the first it can send. 4:4:4 keeps coloured text sharp; "
                                "10-bit gives smoother gradients."),
                   foreground="gray", wraplength=460, justify="left").pack(anchor="w")
-        self.vars["gfx"].trace_add("write", lambda *_: self._codecs_show())
+        for key in ("gfx", "decoding", "client", "extra"):  # the last three: _hevc444
+            self.vars[key].trace_add("write", lambda *_: self._codecs_show())
         self._codecs_show()
+
+    def _hevc444_wanted(self, name: str, v: dict) -> bool:
+        """Default order, and a server known to do HEVC 4:4:4 as well as its 4:2:0. A codec the
+        user picked, in the list or in the extra arguments, is never touched, nor is a
+        connection that decodes in software by choice."""
+        told = self.memory.abilities(name, v)
+        return (v["gfx"] == codec_list.DEFAULT_SETTING and v["decoding"] != SOFTWARE_FIRST
+                and not re.search(r"(?:^|\s)[\"']?[-+/]+(?:gfx|rfx)", v["extra"], re.IGNORECASE)
+                and told is not None and srvmem.makes_hevc444(told[0]))
+
+    def _hevc444(self, name: str, v: dict, client: str | None) -> bool:
+        """Whether Default order offers HEVC 4:4:4 too for this connection: the server does it
+        (_hevc444_wanted) and this computer decodes it in hardware. Not known yet: no."""
+        return (bool(client) and self._hevc444_wanted(name, v)
+                and codec_list.OFFER_444_HELP in (self.helps.get(client) or "")
+                and self.decodes444.get(client, False))
+
+    def _ask_hevc444(self, client: str):
+        """Learn on another thread, once per client, what _hevc444 needs of it: its /help and,
+        when that names the switch, its /codec-list. No connection waits for it."""
+        if client in self.asked444:
+            return
+        self.asked444.add(client)
+        known, result = self.helps.get(client), []
+
+        def ask():
+            text = known or client_help(client)
+            result.append((text, ask_decoders(client)
+                           if codec_list.OFFER_444_HELP in (text or "") else (None, False)))
+
+        threading.Thread(target=ask, daemon=True).start()
+
+        def wait():
+            if not result:
+                self.after(50, wait)
+                return
+            text, (found, decodes) = result[0]
+            if text is not None:
+                self.helps.setdefault(client, text)
+            if self._take_decoders(client, found, decodes) is not None and decodes:
+                self._codecs_show()
+                self._refresh_preview()
+
+        wait()
 
     def _codecs_show(self):
         """The rows for vars["gfx"] and vars["gfx_order"], and the note that says what it is
         when it is no list."""
-        rows, kind, _ = codec_list.settle(self.vars["gfx"].get(), self.vars["gfx_order"].get())
+        name, v = self._memory_name(), self._form()
+        client = self._resolve_client(v["client"])
+        if client and self._hevc444_wanted(name, v):
+            self._ask_hevc444(client)
+        hevc444 = self._hevc444(name, v, client)
+        rows, kind, _ = codec_list.settle(v["gfx"], v["gfx_order"], hevc444)
         notes = {
             "auto": tr("Automatic: the client's default order. Change any row to make the list "
                        "your own."),
@@ -3012,6 +3074,9 @@ class App(ttk.Frame):
             # the PO's must (2026-12-12): never silent; Connect waits for a tick
             "none": tr("No codec is ticked: tick at least one, or choose Default order."),
         }
+        if hevc444:
+            notes["auto"] += "\n" + tr("HEVC in 4:4:4, for sharp text: this computer's hardware "
+                                       "and this server can both do it.")
         self.codec_note.configure(text=notes.get(kind, ""),
                                   foreground="red" if kind == "none" else "gray")
         if hasattr(self, "connect_button"):
@@ -3077,7 +3142,10 @@ class App(ttk.Frame):
                 "couldn't": tr("this server couldn't, last time")}.get(said, "")
 
     def _codecs_list(self) -> list[codec_list.Row]:
-        return codec_list.settle(self.vars["gfx"].get(), self.vars["gfx_order"].get())[0]
+        """The rows as shown: a first change starts from those of Default order here."""
+        v = self._form()
+        return codec_list.settle(v["gfx"], v["gfx_order"], self._hevc444(
+            self._memory_name(), v, self._resolve_client(v["client"])))[0]
 
     def _codecs_keep(self, rows: list[codec_list.Row]):
         """The rows as they now stand: all of them in gfx_order, first, then what is sent in gfx,
@@ -3130,7 +3198,7 @@ class App(ttk.Frame):
             if client not in self.asking_decoders:
                 self.asking_decoders.add(client)
                 result = []
-                threading.Thread(target=lambda: result.append(list_decoders(client)),
+                threading.Thread(target=lambda: result.append(ask_decoders(client)),
                                  daemon=True).start()
 
                 def wait():
@@ -3138,10 +3206,9 @@ class App(ttk.Frame):
                         self.after(50, wait)
                         return
                     self.asking_decoders.discard(client)
-                    if result[0] is not None:
-                        self.decoders[client] = result[0]
+                    found = self._take_decoders(client, *result[0])
                     if self._resolve_client(self.vars["client"].get()) == client:
-                        self._show_gpus(result[0])
+                        self._show_gpus(found)
 
                 wait()
             self.gpu_note.configure(text=tr("Asking the client for its video decoders{dots}",
@@ -3152,10 +3219,16 @@ class App(ttk.Frame):
         elif client in self.decoders:
             found = self.decoders[client]
         else:
-            found = list_decoders(client)
-            if found is not None:
-                self.decoders[client] = found
+            found = self._take_decoders(client, *ask_decoders(client))
         self._show_gpus(found)
+
+    def _take_decoders(self, client: str, found: list[str] | None,
+                       decodes444: bool) -> list[str] | None:
+        """Keep what ask_decoders() learnt; the GPU list it told."""
+        if found is not None:
+            self.decoders[client] = found
+            self.decodes444[client] = decodes444
+        return found
 
     def _show_gpus(self, found: list[str] | None):
         """The GPU list and its note for what /codec-list said (None: it could not)."""
@@ -3941,7 +4014,8 @@ class App(ttk.Frame):
                               camera_pick=self._camera_pick(client) is True,
                               screens=self._screens_arg(self._memory_name(), v, client),
                               transport_known=self._knows(client, transport.ARG),
-                              view=self._view_arg(self._memory_name(), v, client))
+                              view=self._view_arg(self._memory_name(), v, client),
+                              hevc444=self._hevc444(self._memory_name(), v, client))
         except ValueError as e:  # unbalanced quotes in the extra arguments
             return tr("error in extra arguments: {error}", error=e)
         return join_command([client, *args])
@@ -4207,9 +4281,10 @@ class App(ttk.Frame):
             screens = self._screens_arg(name, v, client, log=True)
             view = self._view_arg(name, v, client)
             keep_file = self._keep_file(name, v, client)
+            hevc444 = self._hevc444(name, v, client)
             args = build_args(v, password or "", values, server_stats, camera, usb, usbip,
                               camera_pick=pick, screens=screens, transport_known=known,
-                              view=view, keep_file=keep_file)
+                              view=view, keep_file=keep_file, hevc444=hevc444)
         except ValueError as e:
             messagebox.showerror(NAME, tr("{name}: extra arguments: {error}", name=name, error=e))
             return False
@@ -4219,7 +4294,7 @@ class App(ttk.Frame):
 
         shown = build_args(v, HIDDEN if password else "", values, server_stats, camera, usb,
                            usbip, camera_pick=pick, screens=screens, transport_known=known,
-                           view=view, keep_file=keep_file)
+                           view=view, keep_file=keep_file, hevc444=hevc444)
         notes = [f"started: {join_command([client, *shown])}"]
         named = shared_folders.drive_args(
             shared_folders.with_legacy(shared_folders.parse(v["folders"]), v["drive"]))[1]
@@ -4254,6 +4329,7 @@ class App(ttk.Frame):
             notes.append(f"USB: this connection runs as administrator (sudo) for {device}")
         stdin = "".join(a + "\n" for a in args)
         session = Session(name, v, values, argv, stdin, notes, self.output, env, lent, keep_file)
+        session.hevc444 = hevc444
         # ticks in Screens to show, all of them left out: the server had none of those last time
         session.ticks_left_out = (self._knows(client, SERVER_SCREENS) and
                                   not srvmem.pick_numbers(screens or ""))

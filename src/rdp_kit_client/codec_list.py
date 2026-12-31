@@ -61,10 +61,11 @@ class Row:
     bits: str = "auto"  # HEVC, AV1, AV2: "auto" names none, else :10 or :8
 
 
-def default_rows() -> list[Row]:
+def default_rows(hevc444: bool = False) -> list[Row]:
     """The client's own order when no codec is named (FreeRDP client/common/gfx_default_order.c:
-    HEVC 4:2:0, AV1, AV2, then H.264, RemoteFX, progressive): what "Default order" puts back."""
-    return [Row("hevc", i444=False), Row("av1"), Row("av2"), Row("h264"), Row("rfx"),
+    HEVC 4:2:0, AV1, AV2, then H.264, RemoteFX, progressive): what "Default order" puts back.
+    hevc444: the app has the client offer HEVC 4:4:4 too (OFFER_444_ARG)."""
+    return [Row("hevc", i444=hevc444), Row("av1"), Row("av2"), Row("h264"), Row("rfx"),
             Row("progressive")]
 
 
@@ -123,12 +124,12 @@ def order_rows(value: str) -> list[Row] | None:
     return normalize(rows) if rows else None
 
 
-def settle(value: str, order: str = "") -> tuple[list[Row], str, str]:
+def settle(value: str, order: str = "", hevc444: bool = False) -> tuple[list[Row], str, str]:
     """The rows to show for a saved /gfx value and gfx_order, what they are (rows_of()'s kinds),
     and what follows /gfx: when it is a list. gfx_order counts while it still gives this /gfx
     value; otherwise the value was saved or changed by an earlier version (which knew no
     gfx_order), and parse() reads it as FreeRDP does: the same codecs are offered, named
-    without the :off of 20261202.x to 20261207.3."""
+    without the :off of 20261202.x to 20261207.3. hevc444: default_rows()'s, for "auto"."""
     rows = order_rows(order) if order else None
     if value == NONE_SETTING:
         if rows is None or any(r.on for r in rows):
@@ -137,7 +138,7 @@ def settle(value: str, order: str = "") -> tuple[list[Row], str, str]:
     if rows is not None and value not in (DEFAULT_SETTING, OFF_SETTING, "") \
             and gfx_value(rows) == value:
         return rows, "list", value
-    rows, kind = rows_of(value)
+    rows, kind = rows_of(value, hevc444)
     if kind != "list":
         return rows, kind, value
     # a value without :off already means what FreeRDP reads (a bare AV1 too: the best chroma
@@ -206,6 +207,23 @@ STRICT_ARG = "+gfx-codec-strict"  # disconnect when the server sends none of the
 STRICT_HELP = "gfx-codec-strict"
 
 
+# With no codec named, the client offers HEVC 4:4:4 beside its default's 4:2:0, and the server
+# still chooses among everything. Never a /gfx list for this: a client keeps every list (no way
+# to turn that off since 20261202.2), and a server that can't make a named 4:4:4 refuses the
+# session, which Default order would have had. Passed only to a client whose /help names it.
+OFFER_444_ARG = "+gfx-hevc444"
+OFFER_444_HELP = "gfx-hevc444"
+
+
+def decodes_hevc444(text: str) -> bool:
+    """Whether a client's /codec-list says a hardware decoder takes HEVC 4:4:4 8-bit:
+        HEVC 4:4:4 8-bit (form 5) decoders, in order:
+          - VideoToolbox (hardware): yes
+    False when it does not say (a client from before the forms)."""
+    form = re.search(r"^HEVC 4:4:4 8-bit \(form \d+\) decoders.*\n((?:[ \t]+.*\n?)*)", text, re.M)
+    return bool(form and re.search(r"\(hardware\): yes\b", form[1]))
+
+
 # how /help shows that AV1 and AV2 take a bit depth too
 DEPTH_HELP = "AV1:i444:10"
 
@@ -217,7 +235,7 @@ def names_av_depth(value: str) -> bool:
 
 
 def kept(value: str, order: str, codec: str | None, chroma: int | None,
-         bits: int | None) -> tuple[str, str]:
+         bits: int | None, hevc444: bool = False) -> tuple[str, str]:
     """The (gfx, gfx_order) settings after "Keep for this computer" in a session: what the user
     chose there, on top of what is saved. None: that row was not touched and stays as saved
     (the PO, 2026-12-31).
@@ -225,11 +243,12 @@ def kept(value: str, order: str, codec: str | None, chroma: int | None,
     codec: a row's id goes to the top, ticked, with the colour and depth chosen with it, the
     others keep their ticks and order below; "" is Automatic: the default order again. chroma 420,
     444 or 0, bits 8, 10 or 0, 0 for Automatic; without a codec named they go to every ticked row
-    that has one. A row has no "Automatic" colour: it gets its default order's."""
-    rows = default_rows() if codec == "" else settle(value, order)[0]
+    that has one. A row has no "Automatic" colour: it gets its default order's. hevc444: the
+    session's default order was default_rows(hevc444=True), so that is the one meant here."""
+    rows = default_rows(hevc444) if codec == "" else settle(value, order, hevc444)[0]
     if codec == "" and not chroma and not bits:
         return DEFAULT_SETTING, ""
-    default = {r.id: r.i444 for r in default_rows()}
+    default = {r.id: r.i444 for r in default_rows(hevc444)}
 
     def chosen(r: Row) -> Row:
         has_chroma, has_bits = VIDEO[r.id][1:]
@@ -247,12 +266,12 @@ def kept(value: str, order: str, codec: str | None, chroma: int | None,
     return keep_value(rows), order_value(rows)
 
 
-def rows_of(value: str) -> tuple[list[Row], str]:
+def rows_of(value: str, hevc444: bool = False) -> tuple[list[Row], str]:
     """The rows the Display tab shows for a saved value, and what it is: "auto" for the client's
     own choice ("Default order"), "off" for no graphics pipeline (a value earlier versions could
     save), "other" for a /gfx value this list can't show, "list" for a list."""
     if value in (DEFAULT_SETTING, ""):
-        return default_rows(), "auto"
+        return default_rows(hevc444), "auto"
     if value == OFF_SETTING:
         return default_rows(), "off"
     rows = parse(value)
