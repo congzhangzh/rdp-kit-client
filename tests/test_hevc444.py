@@ -119,10 +119,11 @@ def test_both_can_it_is_shown_and_sent(lab, fake_client):
     assert shown(ui) == YES
     assert ui.vars["gfx"].get() == cl.DEFAULT_SETTING and not ui._changed()  # nothing saved
     ui._launch("lab", ui._form(), "s3cret!")
+    session = ui.sessions[0]  # it leaves the list as soon as its client ends
     pump(ui, fake_client.exists, timeout=20)
     args = sent(fake_client)
     assert cl.OFFER_444_ARG in args and not any(a.startswith("/gfx:") for a in args)
-    assert ui.sessions[0].hevc444
+    assert session.hevc444
 
 
 @pytest.mark.parametrize("given", [
@@ -161,8 +162,9 @@ def test_a_connection_does_not_wait_for_the_answer(lab, fake_client):
     ui = lab()
     ui.decodes444.clear()
     ui._launch("lab", ui._form(), "s3cret!")
+    session = ui.sessions[0]  # it leaves the list as soon as its client ends
     pump(ui, fake_client.exists, timeout=20)
-    assert cl.OFFER_444_ARG not in sent(fake_client) and not ui.sessions[0].hevc444
+    assert cl.OFFER_444_ARG not in sent(fake_client) and not session.hevc444
 
 
 def test_a_depth_kept_in_the_session_keeps_its_444(lab, fake_client, monkeypatch):
