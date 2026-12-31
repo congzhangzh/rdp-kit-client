@@ -95,13 +95,15 @@ What is asked, and of whom: one request over https to GitHub (`api.github.com`) 
 
 **Update now** (or `rdp-kit-client update` in a terminal) replaces the app, and nothing else ever does. It is there when the app came with `uvx` or `uv tool install`; for any other way of installing, the line shows the command. It never starts while a connection is open. First it gets the new version into a folder of its own and checks it: GitHub's and PyPI's SHA-256 of the file must be the same, PyPI's provenance must say that our own release workflow made it, the signature under that must be good and really that workflow's, and `uv` must find the same SHA-256 in what it downloaded. Any doubt about it stops the update, changes nothing and is said; a check that can't run is a doubt too, and the message then names the command that installs without it. The signature is checked with PyPI's and Sigstore's own code ([pypi-attestations](https://pypi.org/project/pypi-attestations/)), which is no part of the app: `uv` gets it from PyPI at the first update (about 14 MB, 50 MB on the disk, kept in `uv`'s cache), every file held against a SHA-256 that is in the app, and each check asks Sigstore (`tuf-repo-cdn.sigstore.dev`) for its list of trusted keys. That code doesn't exist for Windows on ARM, RISC-V and Macs with an Intel processor: there the update works with the other checks, and the app says that the signature is not checked. That is about the app itself: the few packages it uses besides (`keyring` and what that needs) come from PyPI in their newest versions, as at every install, and are not checked this way. Then the window closes and the new version opens; your connections and settings stay, and it shows the command for one step back. The old version waits beside the new one until the new window is there, and comes back by itself if it doesn't open. Only when the computer goes off in the seconds of the change can the app be missing; `uv tool install --force rdp-kit-client@latest` then repairs it, your connections and settings are not touched. The downloads are done by `uv` from PyPI, which is told `uv`'s version and the kind of your system, as at every `uv` install.
 
-## Connect by an ID, through a hub of your own (Linux, a preview)
+## Connect by an ID, through a hub of your own (a preview)
 
 ```
 uvx rdp-kit-client hub join <hub> <code>       # once; <hub> is the hub's address, the code comes from there (hub invite app)
 uvx rdp-kit-client hub list                    # your computers, and which are on
 uvx rdp-kit-client hub connect <ID or name>    # the app's own options may follow, as /u:me
 ```
+
+The app can run on Linux or a Mac. The hub and the computer you reach need Linux for now.
 
 How to run the hub and make the codes: [rdp-kit-server](https://github.com/congzhangzh/rdp-kit-server).
 The first connection to a computer shows its key in the terminal and asks before anything of yours is
