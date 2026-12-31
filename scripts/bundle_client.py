@@ -119,13 +119,14 @@ def archive_members(data: bytes, name: str):
                     yield member.name, t.extractfile(member).read()
 
 
-HUB = "bin/freerdp-session-hub"  # in the Linux archives since the session hub's first release
+# the session hub's program: in the Linux archives since its first release, later in the others too
+HUBS = ("bin/freerdp-session-hub", "freerdp-session-hub.exe")
 
 
 def archive_files(data: bytes, name: str) -> dict[str, bytes]:
     """Every file of a kit archive that belongs to the client, with paths
     relative to the archive's one top folder."""
-    wanted = re.compile(r"[^/]+/((?:bin/)?sdl-freerdp(?:\.exe)?|bin/freerdp-session-hub|MANIFEST|licenses/.+|"
+    wanted = re.compile(r"[^/]+/((?:bin/)?sdl-freerdp(?:\.exe)?|bin/freerdp-session-hub|freerdp-session-hub\.exe|MANIFEST|licenses/.+|"
                         rf"{re.escape(APP)}/.+)$")
     found = {}
     for path, contents in archive_members(data, name):
@@ -158,12 +159,12 @@ def bundle(wheel: Path, tag: str, files: dict[str, bytes], out: Path) -> Path:
     entries[f"{info}/WHEEL"] = text.replace("Root-Is-Purelib: true",
                                             "Root-Is-Purelib: false").encode()
     # the app goes beside client/, so that client/sdl-freerdp finds it at ../FreeRDP.app
-    # and the session hub's program beside it (Linux; hub.py)
-    client = {"rdp_kit_client/client/" + Path(path).name if path in (*programs, HUB)
+    # and the session hub's program beside it (hub.py)
+    client = {"rdp_kit_client/client/" + Path(path).name if path in (*programs, *HUBS)
               else "rdp_kit_client/" + path if path.startswith(APP + "/")
               else "rdp_kit_client/client/" + path: data for path, data in files.items()}
     # an app's programs are the files in Contents/MacOS/ (Apple's layout)
-    executable = {f"rdp_kit_client/client/{Path(programs[0]).name}", f"rdp_kit_client/client/{Path(HUB).name}",
+    executable = {f"rdp_kit_client/client/{Path(programs[0]).name}", *(f"rdp_kit_client/client/{Path(hub).name}" for hub in HUBS),
                   *(p for p in client if p.startswith(f"rdp_kit_client/{APP}/Contents/MacOS/"))}
     ordered = [*sorted(p for p in {**entries, **client} if not p.startswith(info)),
                *sorted(p for p in entries if p.startswith(info))]

@@ -49,7 +49,7 @@ USAGE = ("usage: rdp-kit-client [--version | --help]\n"
          "Without options it opens its window: connections are made there.\n"
          "update --check: is there a newer version? One question to GitHub, nothing is changed.\n"
          "update: get it, check it and put it in place, never while a connection is open.\n"
-         "hub: reach your computers by an ID or a name, through a hub of your own (Linux, a preview).")
+         "hub: reach your computers by an ID or a name, through a hub of your own (a preview).")
 
 
 def command_line(argv: list[str]) -> tuple[int, str] | None:
@@ -102,7 +102,10 @@ def box(code: int, text: str, above: bool = False) -> None:
 
 def main():
     if sys.argv[1:2] == ["hub"]:  # in the terminal, without Tk
-        from rdp_kit_client import hub
+        from rdp_kit_client import hub, terminal
+        if not terminal.attach():
+            box(2, "Start this in a terminal (Windows Terminal or PowerShell):\n" + hub.OURS)
+            sys.exit(2)
         sys.exit(hub.main(sys.argv[2:]))
     if sys.argv[1:] in (["update"], ["_finish-update"]):
         from rdp_kit_client import update
