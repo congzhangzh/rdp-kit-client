@@ -5,6 +5,12 @@ Before a tag, rename "Unreleased" to that version: a release without its section
 before anything is published. The window shows these notes under *About*.
 Releases before 2026-11-07 had `0.x` tags; their sections keep those versions, with the date.
 
+## 20261231.3
+
+- The same app as 20261231.2, built again. If you have 20261231.2, you don't need to update.
+- How to update to this version: "Update now", or `uvx rdp-kit-client@latest`; if you installed it, `uv tool install rdp-kit-client@latest`.
+- Linux and Windows only: GitHub had no Mac free when this version was built. On a Mac you keep getting the version before.
+
 ## 20261231.2
 
 - Change the codec, its colour and its depth while you are connected: the round button's panel, "Codec". It needs the server of this version; with an older one the choice counts from the next connection.
