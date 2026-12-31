@@ -19,6 +19,7 @@ stopped together with everything it started (its process group, or its
 process tree on Windows).
 """
 
+import errno
 import functools
 import json
 import math
@@ -550,6 +551,28 @@ def hidpi_of(line: str) -> tuple[str, str, str] | None:
     if not said:
         return None
     return said[1], said[2], f"display {said[3]}x, {said[4]}, desktop {said[5]} %"
+
+
+def write_whole(path: Path, text: str):
+    """Write text into path, all of it or nothing: a full disk or a crash in the middle leaves
+    what was there before. It goes into a new file beside it, which then takes its place. An
+    existing file keeps its access rights, a new one is the user's only; a symbolic link stays
+    one, and a file the user made read-only is refused, as writing into it was."""
+    target = Path(os.path.realpath(path))
+    if target.exists() and not os.access(target, os.W_OK):
+        raise PermissionError(errno.EACCES, os.strerror(errno.EACCES), str(target))
+    number, name = tempfile.mkstemp(prefix=f".{target.name}.", dir=target.parent)
+    try:
+        with open(number, "w", encoding="utf-8") as new:
+            new.write(text)
+            new.flush()
+            os.fsync(new.fileno())  # on the disk before it takes the old one's place
+        if target.exists():
+            shutil.copymode(target, name)
+        os.replace(name, target)
+    except BaseException:
+        Path(name).unlink(missing_ok=True)
+        raise
 
 
 def find_clients() -> list[str]:
@@ -4532,7 +4555,7 @@ class App(ttk.Frame):
 
     def _write_saved(self, refresh: bool = True):
         self.store.parent.mkdir(parents=True, exist_ok=True)
-        self.store.write_text(json.dumps(self.saved, indent=2), encoding="utf-8")
+        write_whole(self.store, json.dumps(self.saved, indent=2))
         if refresh:
             self._refresh_saved()
 

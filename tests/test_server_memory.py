@@ -1,6 +1,7 @@
 """What a server said last time: its codecs and screens per saved connection (server_memory.py),
 the Display tab's marks and ticks, and /server-screens at Connect."""
 
+import errno
 import json
 import os
 from datetime import datetime
@@ -427,6 +428,45 @@ def test_a_codec_that_cannot_be_saved_is_answered_as_not_kept(make_ui, fake_clie
     assert ui.saved["lab"] == before
     assert "not kept: No space left on device" in log_text(ui)
     pump(ui, lambda: not ui.sessions)
+
+
+def test_a_full_disk_leaves_the_saved_list_as_it_was(make_ui, fake_client, home, monkeypatch):
+    monkeypatch.setenv("FAKE_SAY", KEEPS.format("1: AV1 - -"))
+    monkeypatch.setenv("FAKE_STAY", "3")
+    ui = make_ui()
+    save_lab(ui)
+    before = ui.store.read_bytes()
+    files = sorted(p.name for p in ui.store.parent.iterdir())
+
+    def full(_file):
+        raise OSError(errno.ENOSPC, os.strerror(errno.ENOSPC))
+    monkeypatch.setattr(os, "fsync", full)
+    assert ui._launch("lab", ui.saved["lab"], "s3cret!") is True
+    pump(ui, fake_client.exists)
+    file = keep_file(fake_client)
+    pump(ui, file.exists)
+    assert file.read_text(encoding="utf-8") == "1 failed\n"
+    assert ui.store.read_bytes() == before
+    assert sorted(p.name for p in ui.store.parent.iterdir()) == files  # nothing left behind
+    pump(ui, lambda: not ui.sessions)
+
+
+@pytest.mark.skipif(os.name != "posix", reason="access rights and links as Linux and a Mac have them")
+def test_the_saved_list_keeps_its_rights_and_its_link(make_ui, home, tmp_path):
+    ui = make_ui()
+    save_lab(ui)
+    assert ui.store.stat().st_mode & 0o777 == 0o600  # a new list: the user's only
+    ui.store.chmod(0o640)
+    real = tmp_path / "elsewhere.json"
+    ui.store.rename(real)
+    ui.store.symlink_to(real)
+    ui.saved["lab"]["user"] = "changed"
+    ui._write_saved()
+    assert ui.store.is_symlink() and real.stat().st_mode & 0o777 == 0o640
+    assert json.loads(real.read_text(encoding="utf-8"))["lab"]["user"] == "changed"
+    real.chmod(0o400)  # read-only by the user's hand: refused, as before
+    with pytest.raises(PermissionError):
+        ui._write_saved()
 
 
 def test_no_keep_button_without_a_saved_connection(make_ui, fake_client, home, monkeypatch):
