@@ -2,9 +2,8 @@
 
 The same model as freerdp-web's Video list (web/options.js), so both clients
 offer the same choices with the same words. A row is ticked or not, has a
-Colour (4:4:4 or 4:2:0) where the codec has both, and HEVC a Bit depth
-(Automatic, 10-bit, 8-bit); AV1 and AV2 show 8-bit until the client decodes
-their 10-bit form.
+Colour (4:4:4 or 4:2:0) where the codec has both, and HEVC, AV1 and AV2 a Bit
+depth (Automatic, 10-bit, 8-bit).
 
 The client offers the ticked codecs in the list's order, and the server picks
 the first it can send: the kit's servers honour the client's order (FreeRDP
@@ -32,16 +31,17 @@ empty /gfx: is an error, -gfx drops the whole graphics pipeline).
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, replace
 
-# id -> (rank: how the server chooses, best first; has a Colour; Bit depth: True, "later" or None)
+# id -> (rank: how the server chooses, best first; has a Colour; has a Bit depth)
 VIDEO = {
-    "av2": (6, True, "later"),
-    "av1": (5, True, "later"),
+    "av2": (6, True, True),
+    "av1": (5, True, True),
     "hevc": (4, True, True),
-    "h264": (3, True, None),
-    "progressive": (2, False, None),
-    "rfx": (1, False, None),
+    "h264": (3, True, False),
+    "progressive": (2, False, False),
+    "rfx": (1, False, False),
 }
 NAMES = {"av2": "AV2", "av1": "AV1", "hevc": "HEVC", "h264": "H.264",
          "progressive": "RemoteFX progressive", "rfx": "RemoteFX"}
@@ -58,7 +58,7 @@ class Row:
     id: str
     on: bool = True
     i444: bool = True
-    bits: str = "auto"  # HEVC only: "auto" names none, else :10 or :8
+    bits: str = "auto"  # HEVC, AV1, AV2: "auto" names none, else :10 or :8
 
 
 def default_rows() -> list[Row]:
@@ -75,7 +75,7 @@ def normalize(rows) -> list[Row]:
     for r in rows:
         if r.id in VIDEO and r.id not in seen:
             seen.add(r.id)
-            out.append(replace(r, bits=r.bits if r.id == "hevc" and r.bits in BITS else "auto"))
+            out.append(replace(r, bits=r.bits if VIDEO[r.id][2] and r.bits in BITS else "auto"))
     out += [replace(r, on=False) for r in default_rows() if r.id not in seen]
     return out
 
@@ -83,16 +83,15 @@ def normalize(rows) -> list[Row]:
 def gfx_value(rows) -> str:
     """What follows /gfx: for a list: the ticked codecs in its order, and nothing else: no
     ":off" for an unticked one (the owner, 2026-12-12): a /gfx list offers exactly the codecs
-    it names. HEVC's bit depth needs a client of release-20261201.1 or later."""
+    it names. HEVC's bit depth needs a client of release-20261201.1 or later, AV1's and
+    AV2's one whose /help names it (DEPTH_HELP)."""
     parts = []
     for r in rows:
         if not r.on:
             continue
         chroma = "i444" if r.i444 else "i420"
-        if r.id in ("av1", "av2"):
-            parts.append(f"{r.id.upper()}:{chroma}")
-        elif r.id == "hevc":
-            parts.append(f"HEVC:{chroma}" + ("" if r.bits == "auto" else f":{r.bits}"))
+        if VIDEO[r.id][2]:
+            parts.append(f"{r.id.upper()}:{chroma}" + ("" if r.bits == "auto" else f":{r.bits}"))
         elif r.id == "h264":
             parts += ["AVC444", "AVC420"] if r.i444 else ["AVC420"]
         else:
@@ -192,7 +191,7 @@ def parse(value: str) -> list[Row] | None:
         elif name == "avc420":
             rows.setdefault("h264", Row("h264", True, False))
         elif name in ("av1", "av2", "hevc"):
-            rows.setdefault(cid, Row(cid, True, i444, bits if cid == "hevc" else "auto"))
+            rows.setdefault(cid, Row(cid, True, i444, bits))
         else:
             rows.setdefault(cid, Row(cid))
     if not rows:  # nothing named on: the client's own order, less what is named off
@@ -205,6 +204,47 @@ STRICT_ARG = "+gfx-codec-strict"  # disconnect when the server sends none of the
 # "/gfx-codec-strict" (20261202.3 looked for that and refused every list); a client with it takes
 # HEVC's bit depth too
 STRICT_HELP = "gfx-codec-strict"
+
+
+# how /help shows that AV1 and AV2 take a bit depth too
+DEPTH_HELP = "AV1:i444:10"
+
+
+def names_av_depth(value: str) -> bool:
+    """Whether a /gfx value names a bit depth of AV1 or AV2 (DEPTH_HELP)."""
+    return any(re.fullmatch(r"av[12]:i4[24][04]:(8|10)", t.strip(), re.IGNORECASE)
+               for t in value.split(","))
+
+
+def kept(value: str, order: str, codec: str | None, chroma: int | None,
+         bits: int | None) -> tuple[str, str]:
+    """The (gfx, gfx_order) settings after "Keep for this computer" in a session: what the user
+    chose there, on top of what is saved. None: that row was not touched and stays as saved
+    (the PO, 2026-12-31).
+
+    codec: a row's id goes to the top, ticked, with the colour and depth chosen with it, the
+    others keep their ticks and order below; "" is Automatic: the default order again. chroma 420,
+    444 or 0, bits 8, 10 or 0, 0 for Automatic; without a codec named they go to every ticked row
+    that has one. A row has no "Automatic" colour: it gets its default order's."""
+    rows = default_rows() if codec == "" else settle(value, order)[0]
+    if codec == "" and not chroma and not bits:
+        return DEFAULT_SETTING, ""
+    default = {r.id: r.i444 for r in default_rows()}
+
+    def chosen(r: Row) -> Row:
+        has_chroma, has_bits = VIDEO[r.id][1:]
+        if chroma is not None and has_chroma:
+            r = replace(r, i444=chroma == 444 if chroma else default[r.id])
+        if bits is not None and has_bits:
+            r = replace(r, bits=str(bits) if bits else "auto")
+        return r
+
+    if codec:
+        top = next(r for r in rows if r.id == codec)
+        rows = [chosen(replace(top, on=True))] + [r for r in rows if r.id != codec]
+    else:
+        rows = [chosen(r) if r.on else r for r in rows]
+    return keep_value(rows), order_value(rows)
 
 
 def rows_of(value: str) -> tuple[list[Row], str]:

@@ -391,7 +391,7 @@ def test_the_codec_rows_are_found_by_name(make_ui):
     pump(ui, lambda: ui.vars["gfx"].get() == "AV1:i444,HEVC:i420,AVC444,AVC420,RFX,progressive")
     assert "/gfx:" + ui.vars["gfx"].get() in app.build_args({**ui._values(), "host": "h"}, "")
     assert named(ui.root, "codec-av1-up").instate(["disabled"])  # first: no arrow up
-    assert named(ui.root, "codec-av1-bits").instate(["disabled"])  # AV1 10-bit comes later
+    assert named(ui.root, "codec-av1-bits").instate(["readonly"])  # AV1 has a bit depth too
 
 
 def codec_places(ui) -> list[str]:

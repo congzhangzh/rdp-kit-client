@@ -598,8 +598,8 @@ TEXTS = {
             "10 位",
         "8-bit":
             "8 位",
-        "10-bit comes later":
-            "10 位以后提供",
+        "{name}: {client} is too old for a bit depth of AV1 or AV2, so it did not connect. Update the client, or set their bit depth to Automatic.":
+            "{name}：{client} 太旧，不支持 AV1 或 AV2 的位深，所以没有连接。请更新客户端，或把它们的位深设为“自动”。",
         "Earlier":
             "提前",
         "Later":
@@ -1103,8 +1103,8 @@ TEXTS = {
             "10 ビット",
         "8-bit":
             "8 ビット",
-        "10-bit comes later":
-            "10 ビットは今後対応",
+        "{name}: {client} is too old for a bit depth of AV1 or AV2, so it did not connect. Update the client, or set their bit depth to Automatic.":
+            "{name}：{client} は古すぎて、AV1 や AV2 のビット深度に対応していないため、接続しませんでした。クライアントを更新するか、ビット深度を「自動」にしてください。",
         "Earlier":
             "前へ",
         "Later":
@@ -1609,8 +1609,8 @@ TEXTS = {
             "10 bits",
         "8-bit":
             "8 bits",
-        "10-bit comes later":
-            "10 bits viendra plus tard",
+        "{name}: {client} is too old for a bit depth of AV1 or AV2, so it did not connect. Update the client, or set their bit depth to Automatic.":
+            "{name} : {client} est trop ancien pour une profondeur de bits de l'AV1 ou de l'AV2, il ne s'est donc pas connecté. Mettez le client à jour, ou réglez leur profondeur de bits sur Automatique.",
         "Earlier":
             "Monter",
         "Later":

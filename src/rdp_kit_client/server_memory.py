@@ -40,6 +40,8 @@ VIEW = "view"
 ALL = "all"
 # the message part of a WLog line ("[time] [pid:tid] [INFO][tag] - [function]: text"), or a bare one
 _LINE = re.compile(r"(?:^|\]: )server (can|screens): (.*?)\s*$")
+_KEEP = re.compile(r"(?:^|\]: )codec keep (\d+): (-|Automatic|HEVC|AV1|AV2|H\.264) "
+                   r"(-|0|420|444) (-|0|8|10)\s*$")
 _VIEW = re.compile(r"(?:^|\]: )screen view: picked (all|[1-9]\d?)\s*$")
 _ABILITY = re.compile(r"^(?P<codec>\S+) 4:(?P<chroma>[024]):[024] (?P<bits>\d+)-bit: "
                       r"(?P<backend>.+) \((?P<kind>[^,()]+)(?P<off>, off)?\)$")
@@ -81,6 +83,25 @@ def read_view(line: str) -> str | None:
     """The screen the user just picked in the session ("all" or its number), else None."""
     m = _VIEW.search(line)
     return m.group(1) if m else None
+
+
+@dataclass(frozen=True)
+class Keep:
+    """What the user keeps from a session (codec_list.kept takes the last three)."""
+    number: int            # the answer names it
+    codec: str | None      # a codec row's id, "" for Automatic, None: not touched
+    chroma: int | None     # 420, 444, 0 for Automatic, None: not touched
+    bits: int | None       # 8, 10, 0 for Automatic, None: not touched
+
+
+def read_keep(line: str) -> Keep | None:
+    """What the user just kept in the session ("Keep for this computer"), else None."""
+    m = _KEEP.search(line)
+    if not m:
+        return None
+    number, codec, chroma, bits = m.groups()
+    return Keep(int(number), None if codec == "-" else CODEC_ROWS.get(codec, ""),
+                None if chroma == "-" else int(chroma), None if bits == "-" else int(bits))
 
 
 def parse_abilities(text: str) -> list[Ability]:

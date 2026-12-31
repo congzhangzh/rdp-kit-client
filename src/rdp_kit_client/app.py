@@ -32,6 +32,7 @@ import signal
 import socket
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import tkinter as tk
@@ -167,6 +168,9 @@ SCREEN_WINDOWS_SINCE = "20261202.21"
 # this device's own view of the server's screens: all, or one, and the top bar's Screens picks it
 # (the client, which asks the server for nothing; the last pick is kept in server_memory.py)
 VIEW_SCREEN = "/sdl-screen"
+# FreeRDP's SDL client: the codec chosen in the session can be kept in its saved connection. The
+# client logs what (server_memory.read_keep), the window saves it and answers in this file
+CODEC_KEEP = "/sdl-codec-keep"
 # the session's own control: a round button that opens a panel. What the user last did in a
 # session, or one of these from here
 BUTTON_ARG = "/sdl-topbar"
@@ -1078,7 +1082,8 @@ def build_args(v: dict, password: str, values: dict | None = None,
                server_stats: bool = True, camera: bool = True,
                usb: bool = True, usbip: list[str] | None = None,
                camera_pick: bool = True, screens: str | None = None,
-               transport_known: bool = True, view: str | None = None) -> list[str]:
+               transport_known: bool = True, view: str | None = None,
+               keep_file: str | None = None) -> list[str]:
     """Client arguments for the connection settings v, without the program name.
 
     values fills the placeholders in the proxy and the extra arguments. server_stats:
@@ -1096,6 +1101,7 @@ def build_args(v: dict, password: str, values: dict | None = None,
     what the server told last time and what the client knows), None for none.
     view: what follows /sdl-screen: (App._view_arg), None for a client without it. Several
     monitors start with all of the screens: a pick there belongs to one monitor.
+    keep_file: for a saved connection, where the window answers "Keep for this computer".
     """
     v = {**FIELDS, **v}
     args = [f"/v:{v['host'].strip()}"]
@@ -1138,6 +1144,8 @@ def build_args(v: dict, password: str, values: dict | None = None,
     args += srvscreens.args(v["screens_on_server"])
     if view and VIEW_SCREEN not in v["extra"]:
         args.append(f"{VIEW_SCREEN}:{srvmem.ALL if multimon else view}")
+    if keep_file:
+        args.append(f"{CODEC_KEEP}:{keep_file}")
     gfx = codec_list.settle(v["gfx"], v.get("gfx_order", ""))[2]
     if gfx == "off":
         args.append("-gfx")
@@ -1782,8 +1790,9 @@ class Session:
 
     def __init__(self, name: str, v: dict, values: dict, argv: list[str], stdin: str,
                  notes: list[str], out: queue.Queue, env: dict | None = None,
-                 usbip_lent: list[tuple[str, str]] | None = None):
+                 usbip_lent: list[tuple[str, str]] | None = None, keep_file: str | None = None):
         Session.count += 1
+        self.keep_file = keep_file  # where the window answers its "Keep for this computer"
         self.name = name
         self.label = f"{name} [{Session.count}]"
         self.v, self.values, self.argv, self.stdin, self.notes = v, values, argv, stdin, notes
@@ -1847,6 +1856,8 @@ class Session:
             if self._before() and not self.stopping:
                 self._connect()
         finally:
+            if self.keep_file:  # nobody reads it any more, however the client ended
+                shutil.rmtree(Path(self.keep_file).parent, ignore_errors=True)
             self.stop_helper()
             self._after()
             self.out.put((self, None))
@@ -2786,6 +2797,63 @@ class App(ttk.Frame):
                 session.name == self._memory_name():
             self._refresh_preview()
 
+    def _keep_file(self, name: str, v: dict, client: str) -> str | None:
+        """A file of the user's own for the answer to "Keep for this computer"; None when there
+        is no saved connection to keep it in, or the client has no such button."""
+        saved = self.saved.get(name)
+        if not saved or srvmem.server_of(saved) != srvmem.server_of(v) or \
+                CODEC_KEEP not in (self.helps.get(client) or ""):
+            return None
+        try:
+            return str(Path(tempfile.mkdtemp(prefix="rdp-kit-client-")) / "codec-keep")
+        except OSError as e:  # it connects, only without the button
+            self._log(f"{name}: no Keep button in the session: {e}")
+            return None
+
+    def _keep_codec(self, session: "Session", keep: srvmem.Keep):
+        """The user kept the codec chosen in the session: into its saved connection, and only
+        that. The session says "Kept" only after the answer."""
+        try:
+            why = self._keep_codec_saved(session, keep)
+        except OSError as e:
+            why = str(e)
+        self._log(f"{session.name}: the codec chosen in the session was "
+                  + (f"not kept: {why}" if why else f"kept in {self.store}"))
+        if not session.keep_file:
+            return
+        answer = Path(session.keep_file)
+        part = answer.with_name(answer.name + ".part")
+        try:
+            part.write_text(f"{keep.number} {'failed' if why else 'kept'}\n", encoding="utf-8")
+            part.replace(answer)
+        except OSError as e:  # the session then says it was not kept, after 5 seconds
+            self._log(f"{session.name}: the session could not be told: {e}")
+
+    def _keep_codec_saved(self, session: "Session", keep: srvmem.Keep) -> str:
+        """Why it was not saved, "" when it was."""
+        saved = self.saved.get(session.name)
+        if not saved or srvmem.server_of(saved) != srvmem.server_of(session.v):
+            return "the saved connection is not there any more"
+        old = {k: saved.get(k, FIELDS[k]) for k in ("gfx", "gfx_order")}
+        new = dict(zip(("gfx", "gfx_order"), codec_list.kept(
+            old["gfx"], old["gfx_order"], keep.codec, keep.chroma, keep.bits)))
+        self.saved[session.name] = {**saved, **new}
+        try:
+            self._write_saved(refresh=False)
+        except OSError:
+            self.saved[session.name] = saved
+            raise
+        if self.current == session.name:
+            # the form shows this connection: it follows, but a list the user is changing there
+            # right now stays theirs (it is an unsaved change against what is saved now)
+            same = all(self.vars[k].get() == old[k] for k in old)
+            self.original.update(new)
+            if same:
+                self.vars["gfx_order"].set(new["gfx_order"])
+                self.vars["gfx"].set(new["gfx"])
+            self._refresh_changes()
+        return ""
+
     def _screens_section(self, f, row: int):
         """Screens to show: a tick per screen the server told last time; the ticked ones
         are shown (/server-screens), none ticked shows all of them as before. A hint, never a
@@ -2945,7 +3013,7 @@ class App(ttk.Frame):
                 box.bind("<<ComboboxSelected>>", lambda e, i=i, box=box:
                          self._codecs_set(i, i444=box.get() == colours[True]))
                 box.grid(row=i, column=1, padx=(4, 0), pady=1)
-            if depth is True:
+            if depth:
                 box = ttk.Combobox(self.codec_rows, values=list(bits.values()), width=10,
                                    name=f"codec-{r.id}-bits",
                                    state="readonly" if r.on else "disabled")
@@ -2953,12 +3021,6 @@ class App(ttk.Frame):
                 box.bind("<<ComboboxSelected>>", lambda e, i=i, box=box: self._codecs_set(
                     i, bits=next(k for k, t in bits.items() if t == box.get())))
                 box.grid(row=i, column=2, padx=(4, 0), pady=1)
-            elif depth == "later":  # 8-bit, greyed, until the client decodes their 10-bit form
-                box = ttk.Combobox(self.codec_rows, values=[bits["8"]], width=10,
-                                   name=f"codec-{r.id}-bits", state="disabled")
-                box.set(bits["8"])
-                box.grid(row=i, column=2, padx=(4, 0), pady=1)
-                Tip(box, tr("10-bit comes later"))
             up = ttk.Button(self.codec_rows, text=GLYPHS["up"], width=2, name=f"codec-{r.id}-up",
                             command=lambda i=i: self._codecs_move(i, -1))
             up.grid(row=i, column=3, padx=(6, 0))
@@ -4068,6 +4130,12 @@ class App(ttk.Frame):
                                          "Default order to let the server choose.",
                                          name=name, client=client))
             return False
+        if codec_list.names_av_depth(v["gfx"]) and not self._knows(client, codec_list.DEPTH_HELP):
+            messagebox.showerror(NAME, tr("{name}: {client} is too old for a bit depth of AV1 or "
+                                         "AV2, so it did not connect. Update the client, or set "
+                                         "their bit depth to Automatic.", name=name,
+                                         client=client))
+            return False
         if asked["no_monitor"]:
             messagebox.showerror(NAME, tr("{name}: this desktop has no monitor right now (its "
                                          "screen is 0x0), so the client has nowhere to show "
@@ -4115,9 +4183,10 @@ class App(ttk.Frame):
             pick = self._camera_pick(client) is True
             screens = self._screens_arg(name, v, client, log=True)
             view = self._view_arg(name, v, client)
+            keep_file = self._keep_file(name, v, client)
             args = build_args(v, password or "", values, server_stats, camera, usb, usbip,
                               camera_pick=pick, screens=screens, transport_known=known,
-                              view=view)
+                              view=view, keep_file=keep_file)
         except ValueError as e:
             messagebox.showerror(NAME, tr("{name}: extra arguments: {error}", name=name, error=e))
             return False
@@ -4127,7 +4196,7 @@ class App(ttk.Frame):
 
         shown = build_args(v, HIDDEN if password else "", values, server_stats, camera, usb,
                            usbip, camera_pick=pick, screens=screens, transport_known=known,
-                           view=view)
+                           view=view, keep_file=keep_file)
         notes = [f"started: {join_command([client, *shown])}"]
         named = shared_folders.drive_args(
             shared_folders.with_legacy(shared_folders.parse(v["folders"]), v["drive"]))[1]
@@ -4161,7 +4230,7 @@ class App(ttk.Frame):
             argv, env = self._as_administrator(argv, device)
             notes.append(f"USB: this connection runs as administrator (sudo) for {device}")
         stdin = "".join(a + "\n" for a in args)
-        session = Session(name, v, values, argv, stdin, notes, self.output, env, lent)
+        session = Session(name, v, values, argv, stdin, notes, self.output, env, lent, keep_file)
         # ticks in Screens to show, all of them left out: the server had none of those last time
         session.ticks_left_out = (self._knows(client, SERVER_SCREENS) and
                                   not srvmem.pick_numbers(screens or ""))
@@ -4286,6 +4355,8 @@ class App(ttk.Frame):
                             self._left_out_ticks(session, said[1])
                     if (pick := srvmem.read_view(line)) and session in self.sessions:
                         self._remember_view(session, pick)
+                    if (keep := srvmem.read_keep(line)) and session in self.sessions:
+                        self._keep_codec(session, keep)
                 elif session in self.sessions:
                     index = self.sessions.index(session)
                     self.sessions.pop(index)

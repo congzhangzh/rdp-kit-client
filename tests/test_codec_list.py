@@ -31,10 +31,55 @@ def test_hevc_bit_depth_tokens(bits, token):
     assert cl.gfx_value(rows) == token
 
 
-def test_only_hevc_keeps_a_bit_depth():
-    rows = cl.normalize([Row("av1", bits="10"), Row("hevc", bits="9")])
-    assert {r.id: r.bits for r in rows}["av1"] == "auto"
-    assert {r.id: r.bits for r in rows}["hevc"] == "auto"
+def test_hevc_av1_and_av2_keep_a_bit_depth():
+    rows = cl.normalize([Row("av1", bits="10"), Row("hevc", bits="9"), Row("av2", bits="8"),
+                         Row("h264", bits="10")])
+    assert {r.id: r.bits for r in rows if r.on} == {"av1": "10", "hevc": "auto", "av2": "8",
+                                                    "h264": "auto"}
+    value = cl.gfx_value(rows)
+    assert value == "AV1:i444:10,HEVC:i444,AV2:i444:8,AVC444,AVC420"
+    assert cl.gfx_value(cl.parse(value)) == value
+    assert cl.names_av_depth(value) and not cl.names_av_depth("HEVC:i444:10,AV1:i444")
+
+
+SAVED = [Row("av1"), Row("hevc", i444=True, bits="8"), Row("av2", on=False),
+         Row("h264", i444=False)]
+
+
+def keep(rows, *chosen) -> tuple[str, str]:
+    rows = cl.normalize(rows)
+    return cl.kept(cl.keep_value(rows), cl.order_value(rows), *chosen)
+
+
+@pytest.mark.parametrize("chosen, value", [
+    # the codec only: to the top, its saved colour and depth stay, the others keep their order
+    (("hevc", None, None), "HEVC:i444:8,AV1:i444,AVC420"),
+    (("h264", None, None), "AVC420,AV1:i444,HEVC:i444:8"),
+    (("av2", None, None), "AV2:i444,AV1:i444,HEVC:i444:8,AVC420"),  # ticked by it
+    # with its colour and depth, 0 for Automatic; the other rows keep theirs
+    (("hevc", 420, 10), "HEVC:i420:10,AV1:i444,AVC420"),
+    (("hevc", 0, 0), "HEVC:i420,AV1:i444,AVC420"),
+    # the colour or the depth only: order and ticks stay
+    ((None, 420, None), "AV1:i420,HEVC:i420:8,AVC420"),
+    ((None, None, 10), "AV1:i444:10,HEVC:i444:10,AVC420"),
+    # Automatic: the default order
+    (("", None, None), cl.DEFAULT_SETTING),
+    (("", 0, 0), cl.DEFAULT_SETTING),
+    (("", 444, None), "HEVC:i444,AV1:i444,AV2:i444,AVC444,AVC420,RFX,progressive"),
+])
+def test_what_a_session_keeps(chosen, value):
+    """The PO, 2026-12-31: only the rows chosen in the session change the saved list."""
+    gfx, order = keep(SAVED, *chosen)
+    assert gfx == value
+    if gfx == cl.DEFAULT_SETTING:
+        assert order == ""
+    else:  # and it opens as the same rows, an unticked one in its place
+        assert cl.settle(gfx, order) == (cl.order_rows(order), "list", gfx)
+
+
+def test_a_session_keeps_on_top_of_the_default_order():
+    assert cl.kept(cl.DEFAULT_SETTING, "", "av1", None, None)[0] == \
+        "AV1:i444,HEVC:i420,AV2:i444,AVC444,AVC420,RFX,progressive"
 
 
 def test_normalize_keeps_each_codec_once_and_adds_the_missing_ones_off():

@@ -2,7 +2,9 @@
 the Display tab's marks and ticks, and /server-screens at Connect."""
 
 import json
+import os
 from datetime import datetime
+from pathlib import Path
 
 import pytest
 from helpers import log_text, pump
@@ -337,3 +339,123 @@ def test_a_client_before_the_view_gets_no_such_argument(make_ui, fake_client, ho
     assert ui._launch("lab", {"host": "rdp.example.com"}, "s3cret!") is True
     pump(ui, lambda: fake_client.exists() and not ui.sessions)
     assert sent(fake_client) == []
+
+
+# ---- the codec kept from a session (/sdl-codec-keep) ------------------------------------------
+
+KEEPS = "[20:07:11:120] [4711:0000126a] [INFO][com.freerdp.client.SDL] - [panelKeep]: codec keep {}"
+
+
+@pytest.mark.parametrize("line, keep", [
+    (KEEPS.format("1: HEVC 444 10"), srvmem.Keep(1, "hevc", 444, 10)),
+    (KEEPS.format("2: H.264 - -"), srvmem.Keep(2, "h264", None, None)),
+    (KEEPS.format("12: Automatic 0 0"), srvmem.Keep(12, "", 0, 0)),
+    ("codec keep 3: - 420 -", srvmem.Keep(3, None, 420, None)),
+    (KEEPS.format("1: VP9 444 10"), None), (KEEPS.format("1: HEVC 422 10"), None),
+    ("panel: codec keep 1: HEVC 444 10", None), (PICKED.format(2), None),
+])
+def test_what_is_kept_is_read(line, keep):
+    assert srvmem.read_keep(line) == keep
+
+
+def keep_file(fake_client) -> Path | None:
+    lines = json.loads(fake_client.read_text(encoding="utf-8"))["stdin"].splitlines()
+    named = [a.partition(":")[2] for a in lines if a.startswith("/sdl-codec-keep:")]
+    return Path(named[0]) if named else None
+
+
+def save_lab(ui):
+    open_lab(ui)
+    assert ui._save()
+
+
+def saved_codecs(ui) -> tuple[str, str]:
+    v = json.loads(ui.store.read_text(encoding="utf-8"))["lab"]
+    return v["gfx"], v["gfx_order"]
+
+
+def test_the_codec_of_a_session_is_kept_and_answered(make_ui, fake_client, home, monkeypatch):
+    monkeypatch.setenv("FAKE_SAY", KEEPS.format("1: AV1 - 10"))
+    monkeypatch.setenv("FAKE_STAY", "3")
+    ui = make_ui()
+    save_lab(ui)
+    ui.vars["user"].set("not saved yet")
+    assert ui._launch("lab", ui.saved["lab"], "s3cret!") is True
+    pump(ui, fake_client.exists)
+    file = keep_file(fake_client)
+    assert file and file.parent.is_dir()
+    if os.name == "posix":  # nobody else on this computer reads or writes it
+        assert file.parent.stat().st_mode & 0o077 == 0
+    pump(ui, file.exists)
+    assert file.read_text(encoding="utf-8") == "1 kept\n"
+    kept = "AV1:i444:10,HEVC:i420,AV2:i444,AVC444,AVC420,RFX,progressive"
+    assert saved_codecs(ui)[0] == kept
+    assert ui.vars["gfx"].get() == kept  # the form shows the same connection: it follows
+    assert ui.vars["user"].get() == "not saved yet" and ui.saved["lab"]["user"] != "not saved yet"
+    pump(ui, lambda: not ui.sessions)
+    assert not file.parent.exists()  # gone with the session (the client ended with an error)
+
+
+def test_a_list_being_changed_in_the_form_stays(make_ui, fake_client, home, monkeypatch):
+    monkeypatch.setenv("FAKE_SAY", KEEPS.format("1: AV1 - -"))
+    monkeypatch.setenv("FAKE_STAY", "1")
+    ui = make_ui()
+    save_lab(ui)
+    ui.vars["gfx"].set("AVC420")
+    assert ui._launch("lab", ui.saved["lab"], "s3cret!") is True
+    pump(ui, lambda: ui.sessions)
+    pump(ui, lambda: not ui.sessions)
+    assert saved_codecs(ui)[0].startswith("AV1:i444,HEVC") and ui.vars["gfx"].get() == "AVC420"
+
+
+def test_a_codec_that_cannot_be_saved_is_answered_as_not_kept(make_ui, fake_client, home,
+                                                             monkeypatch):
+    monkeypatch.setenv("FAKE_SAY", KEEPS.format("1: AV1 - -"))
+    monkeypatch.setenv("FAKE_STAY", "3")
+    ui = make_ui()
+    save_lab(ui)
+    before = dict(ui.saved["lab"])
+
+    def full(*_a, **_k):
+        raise OSError("No space left on device")
+    monkeypatch.setattr(ui, "_write_saved", full)
+    assert ui._launch("lab", ui.saved["lab"], "s3cret!") is True
+    pump(ui, fake_client.exists)
+    file = keep_file(fake_client)
+    pump(ui, file.exists)
+    assert file.read_text(encoding="utf-8") == "1 failed\n"
+    assert ui.saved["lab"] == before
+    assert "not kept: No space left on device" in log_text(ui)
+    pump(ui, lambda: not ui.sessions)
+
+
+def test_no_keep_button_without_a_saved_connection(make_ui, fake_client, home, monkeypatch):
+    ui = make_ui()
+    assert ui._launch("other", {"host": "rdp.example.com"}, "s3cret!") is True
+    pump(ui, lambda: fake_client.exists() and not ui.sessions)
+    assert keep_file(fake_client) is None
+    save_lab(ui)
+    fake_client.unlink()  # its name, but another server typed into the form
+    assert ui._launch("lab", {**ui.saved["lab"], "host": "other.example.com"}, "s3cret!") is True
+    pump(ui, lambda: fake_client.exists() and not ui.sessions)
+    assert keep_file(fake_client) is None
+
+
+def test_a_client_before_the_keep_button_gets_no_such_argument(make_ui, fake_client, home,
+                                                              monkeypatch):
+    monkeypatch.setenv("FAKE_NO_CODEC_KEEP", "1")
+    ui = make_ui()
+    save_lab(ui)
+    assert ui._launch("lab", ui.saved["lab"], "s3cret!") is True
+    pump(ui, lambda: fake_client.exists() and not ui.sessions)
+    assert keep_file(fake_client) is None
+
+
+def test_a_client_before_av1s_bit_depth_is_refused_with_words(make_ui, fake_client, home,
+                                                             monkeypatch):
+    monkeypatch.setenv("FAKE_NO_AV_DEPTH", "1")
+    said = []
+    monkeypatch.setattr("tkinter.messagebox.showerror", lambda _t, text, **_k: said.append(text))
+    ui = make_ui()
+    assert ui._launch("lab", {"host": "rdp.example.com", "gfx": "AV1:i444:10"}, "x") is False
+    assert "too old for a bit depth of AV1 or AV2" in said[0] and not fake_client.exists()
