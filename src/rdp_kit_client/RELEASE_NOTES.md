@@ -5,6 +5,12 @@ Before a tag, rename "Unreleased" to that version: a release without its section
 before anything is published. The window shows these notes under *About*.
 Releases before 2026-11-07 had `0.x` tags; their sections keep those versions, with the date.
 
+## 20261231.4
+
+- `hub connect` stops when the hub answers with another computer than the one you asked for, and sends nothing.
+- On "Default order" the app asks for HEVC 4:4:4, for sharp text, when your computer's hardware decodes it at every bit depth the server makes and the server said at the last connection that it makes it. Your own choice is never changed.
+- How to update to this version: "Update now", or `uvx rdp-kit-client@latest`; if you installed it, `uv tool install rdp-kit-client@latest`.
+
 ## 20261231.3
 
 - The same app as 20261231.2, built again. If you have 20261231.2, you don't need to update.
