@@ -20,27 +20,29 @@ HEVC 4:4:4 8-bit (form 5) decoders, in order:
   - VideoToolbox (hardware): {hardware}
   - libavcodec (software): yes
 HEVC 4:4:4 10-bit (form 6) decoders, in order:
-  - VideoToolbox (hardware): yes
+  - VideoToolbox (hardware): {ten}
   - libavcodec (software): yes
 """
-MAC = FORMS.format(hardware="yes")
-CPU = FORMS.format(hardware="no, not on this Mac")
+MAC = FORMS.format(hardware="yes", ten="yes")
+CPU = FORMS.format(hardware="no, not on this Mac", ten="no, not on this Mac")
+ONLY8 = FORMS.format(hardware="yes", ten="no, not on this Mac")
 OLD = "0 D3D11VA Some GPU (AV1 4:2:0 decode)"  # a client from before the forms
 
 HW420 = "HEVC 4:2:0 8-bit: NVENC (hardware)"
 HW444 = "HEVC 4:4:4 8-bit: NVENC (hardware)"
 SW420 = "HEVC 4:2:0 8-bit: Kvazaar (software)"
 SW444 = "HEVC 4:4:4 8-bit: Kvazaar (software)"
+SW444_10 = "HEVC 4:4:4 10-bit: Kvazaar (software)"
 BOTH = f"{HW420}; {HW444}"
 
 
-@pytest.mark.parametrize("text, yes", [
-    (MAC, True), (CPU, False), (OLD, False), ("", False),
-    (MAC.replace("8-bit (form 5)", "8-bit (form 15)"), True),
-    ("HEVC 4:4:4 8-bit (form 5) decoders, in order:\n  none for this platform\n", False),
+@pytest.mark.parametrize("text, depths", [
+    (MAC, {8, 10}), (CPU, set()), (ONLY8, {8}), (OLD, set()), ("", set()),
+    (MAC.replace("8-bit (form 5)", "8-bit (form 15)"), {8, 10}),
+    ("HEVC 4:4:4 8-bit (form 5) decoders, in order:\n  none for this platform\n", set()),
 ])
-def test_this_computers_hardware(text, yes):
-    assert cl.decodes_hevc444(text) is yes
+def test_this_computers_hardware(text, depths):
+    assert cl.decodes_hevc444(text) == depths
 
 
 @pytest.mark.parametrize("said, yes", [
@@ -54,7 +56,7 @@ def test_this_computers_hardware(text, yes):
     (f"{BOTH}; HEVC 4:2:0 10-bit: NVENC (hardware, off)", True),
 ])
 def test_the_server_loses_nothing(said, yes):
-    assert srvmem.makes_hevc444(srvmem.parse_abilities(said)) is yes
+    assert srvmem.makes_hevc444(srvmem.parse_abilities(said)) == ({8} if yes else set())
 
 
 def test_only_default_order_gets_the_argument():
@@ -124,13 +126,22 @@ def test_both_can_it_is_shown_and_sent(lab, fake_client):
 
 
 @pytest.mark.parametrize("given", [
-    {"decoders": CPU}, {"decoders": OLD}, {"switch": False}, {"said": None},
+    {"decoders": CPU}, {"decoders": ONLY8, "said": f"{SW420}; {SW444}; {SW444_10}"},
+    {"decoders": OLD}, {"switch": False}, {"said": None},
     {"said": f"{HW420}; {SW444}"}, {"decoding": app.SOFTWARE_FIRST},
     {"extra": "/gfx:AV1"}, {"extra": "/w:800 -gfx"},
-], ids=["no hardware", "old client's list", "client without the switch", "unknown server",
-        "server hardware 4:2:0 only", "software first", "codec in extra", "gfx off in extra"])
+], ids=["no hardware", "10-bit in software only", "old client's list",
+        "client without the switch", "unknown server", "server hardware 4:2:0 only",
+        "software first", "codec in extra", "gfx off in extra"])
 def test_else_it_is_as_before(lab, given):
     assert shown(lab(**given)) == NO
+
+
+@pytest.mark.parametrize("given", [
+    {"decoders": ONLY8}, {"said": f"{SW420}; {SW444}; {SW444_10}"},
+], ids=["a server of 8-bit", "both depths on both sides"])
+def test_every_depth_the_server_makes_is_in_hardware_here(lab, given):
+    assert shown(lab(**given)) == YES
 
 
 def test_a_list_of_the_users_own_is_never_touched(lab):

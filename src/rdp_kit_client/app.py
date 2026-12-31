@@ -498,15 +498,15 @@ def hidpi_args(v: dict) -> list[str]:
     return [f"{SDL_HIDPI}:{','.join(parts)}"] if parts else []
 
 
-def ask_decoders(client: str) -> tuple[list[str] | None, bool]:
-    """What the client's /codec-list says, asked once for both: list_decoders(), and whether a
-    hardware decoder takes HEVC 4:4:4 (codec_list.decodes_hevc444)."""
+def ask_decoders(client: str) -> tuple[list[str] | None, frozenset[int]]:
+    """What the client's /codec-list says, asked once for both: list_decoders(), and the bit
+    depths of HEVC 4:4:4 a hardware decoder takes (codec_list.decodes_hevc444)."""
     try:
         done = subprocess.run([client, "/codec-list"], capture_output=True, text=True,
                               encoding="utf-8", errors="replace",
                               timeout=VERSION_TIMEOUT, **no_console())
     except (OSError, subprocess.SubprocessError):
-        return None, False
+        return None, frozenset()
     lines = [line.strip() for line in done.stdout.splitlines()]
     found = [line for line in lines if re.match(r"\d+ \S", line)]
     told = bool(found) or (done.returncode == 0 and "no hardware video decoder" in lines)
@@ -2088,7 +2088,8 @@ class App(ttk.Frame):
         self.cannot_start: dict[str, str] = {}  # auto passes over these; asked at each Connect
         self.helps: dict[str, str] = {}  # client -> its /help, once it could be read
         self.decoders: dict[str, list[str]] = {}  # client -> its /codec-list, once known
-        self.decodes444: dict[str, bool] = {}  # client -> HEVC 4:4:4 in hardware, by the same
+        self.decodes444: dict[str, frozenset[int]] = {}  # client -> its HEVC 4:4:4 depths in
+        # hardware, by the same
         self.asked444: set[str] = set()  # clients asked for it because of a connection
         self.asking: set[str] = set()  # connections whose client programs are being asked
         self.buildconfigs: dict[str, str] = {}  # client -> its /buildconfig, once read
@@ -3011,21 +3012,26 @@ class App(ttk.Frame):
             self.vars[key].trace_add("write", lambda *_: self._codecs_show())
         self._codecs_show()
 
-    def _hevc444_wanted(self, name: str, v: dict) -> bool:
-        """Default order, and a server known to do HEVC 4:4:4 as well as its 4:2:0. A codec the
-        user picked, in the list or in the extra arguments, is never touched, nor is a
-        connection that decodes in software by choice."""
+    def _hevc444_wanted(self, name: str, v: dict) -> frozenset[int]:
+        """The bit depths of HEVC 4:4:4 to want: with Default order, those of a server known to
+        do it as well as its 4:2:0. None otherwise: a codec the user picked, in the list or in
+        the extra arguments, is never touched, nor is a connection that decodes in software by
+        choice."""
         told = self.memory.abilities(name, v)
-        return (v["gfx"] == codec_list.DEFAULT_SETTING and v["decoding"] != SOFTWARE_FIRST
+        if (v["gfx"] == codec_list.DEFAULT_SETTING and v["decoding"] != SOFTWARE_FIRST
                 and not re.search(r"(?:^|\s)[\"']?[-+/]+(?:gfx|rfx)", v["extra"], re.IGNORECASE)
-                and told is not None and srvmem.makes_hevc444(told[0]))
+                and told is not None):
+            return srvmem.makes_hevc444(told[0])
+        return frozenset()
 
     def _hevc444(self, name: str, v: dict, client: str | None) -> bool:
         """Whether Default order offers HEVC 4:4:4 too for this connection: the server does it
-        (_hevc444_wanted) and this computer decodes it in hardware. Not known yet: no."""
-        return (bool(client) and self._hevc444_wanted(name, v)
-                and codec_list.OFFER_444_HELP in (self.helps.get(client) or "")
-                and self.decodes444.get(client, False))
+        (_hevc444_wanted) and this computer decodes it in hardware, at every bit depth the
+        server makes: the server picks the depth, and the client offers 10-bit whenever any
+        decoder takes it, software too. Not known yet: no."""
+        wanted = self._hevc444_wanted(name, v) if client else frozenset()
+        return (bool(wanted) and codec_list.OFFER_444_HELP in (self.helps.get(client) or "")
+                and wanted <= self.decodes444.get(client, frozenset()))
 
     def _ask_hevc444(self, client: str):
         """Learn on another thread, once per client, what _hevc444 needs of it: its /help and,
@@ -3038,7 +3044,8 @@ class App(ttk.Frame):
         def ask():
             text = known or client_help(client)
             result.append((text, ask_decoders(client)
-                           if codec_list.OFFER_444_HELP in (text or "") else (None, False)))
+                           if codec_list.OFFER_444_HELP in (text or "")
+                           else (None, frozenset())))
 
         threading.Thread(target=ask, daemon=True).start()
 
@@ -3223,7 +3230,7 @@ class App(ttk.Frame):
         self._show_gpus(found)
 
     def _take_decoders(self, client: str, found: list[str] | None,
-                       decodes444: bool) -> list[str] | None:
+                       decodes444: frozenset[int]) -> list[str] | None:
         """Keep what ask_decoders() learnt; the GPU list it told."""
         if found is not None:
             self.decoders[client] = found

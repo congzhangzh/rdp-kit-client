@@ -215,13 +215,14 @@ OFFER_444_ARG = "+gfx-hevc444"
 OFFER_444_HELP = "gfx-hevc444"
 
 
-def decodes_hevc444(text: str) -> bool:
-    """Whether a client's /codec-list says a hardware decoder takes HEVC 4:4:4 8-bit:
+def decodes_hevc444(text: str) -> frozenset[int]:
+    """The bit depths of HEVC 4:4:4 a client's /codec-list gives a hardware decoder:
         HEVC 4:4:4 8-bit (form 5) decoders, in order:
           - VideoToolbox (hardware): yes
-    False when it does not say (a client from before the forms)."""
-    form = re.search(r"^HEVC 4:4:4 8-bit \(form \d+\) decoders.*\n((?:[ \t]+.*\n?)*)", text, re.M)
-    return bool(form and re.search(r"\(hardware\): yes\b", form[1]))
+    Empty when it does not say (a client from before the forms)."""
+    return frozenset(int(bits) for bits, lines in re.findall(
+        r"^HEVC 4:4:4 (\d+)-bit \(form \d+\) decoders.*\n((?:[ \t]+.*\n?)*)", text, re.M)
+        if re.search(r"\(hardware\): yes\b", lines))
 
 
 # how /help shows that AV1 and AV2 take a bit depth too
