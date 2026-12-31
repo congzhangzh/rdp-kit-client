@@ -1,17 +1,22 @@
 """`rdp-kit-client hub`: find, helper and app together. The programs are stand-ins that note how they were
 called; the lines are copied from the real one (freerdp-session-hub.c)."""
 
+import os
+import signal
+import subprocess
 import sys
+import time
 import zipfile
 
 import pytest
 
-if not sys.platform.startswith("linux"):
-    pytest.skip("the session hub is Linux only for now", allow_module_level=True)
+if sys.platform == "win32":
+    pytest.skip("the stand-ins are shell scripts", allow_module_level=True)
 
 from rdp_kit_client import hub, start
 
 PROGRAM = """#!/bin/sh
+[ "$1" = --while ] && { held=$2; shift 2; }
 echo "$@" >> "$(dirname "$0")/calls"
 shift 2
 case $1 in
@@ -19,8 +24,8 @@ join) echo "joined as laptop (392 359 702)" ;;
 find) [ "$5" = away ] && { echo "away (1 2 3) is not connected to the hub. Is it switched on?" >&2
         echo "482913007 away off"; exit 1; }
     echo "482913007 office on" ;;
-app) trap 'echo ended >> "$(dirname "$0")/calls"; exit 0' TERM
-    echo "00:00:01.000Z the hub says: ready"; while :; do sleep 0.05; done ;;
+app) echo "00:00:01.000Z the hub says: ready"
+    cat "/dev/fd/$held"; echo ended >> "$(dirname "$0")/calls" ;;
 esac
 """
 
@@ -58,6 +63,21 @@ def test_connect(calls, capfd):
     assert app[:4] == ["/v:127.0.0.1", f"/port:{port}", "/server-name:482-913-007", "/title:office (482 913 007)"]
     assert "/transport:auto" in app and not any(a.startswith("/cert") for a in app)  # the app asks
     assert app[-1] == "/u:me" and not any("482913007" in a for a in app)
+
+
+def test_killed_it_leaves_no_helper(calls):
+    joined()
+    (calls / "sdl-freerdp").write_text('#!/bin/sh\ntouch "$(dirname "$0")/up"; sleep 3\n', encoding="utf-8")
+    run = f"import pathlib; from rdp_kit_client import hub; hub.CLIENT = pathlib.Path({str(calls)!r}); hub.main(['connect', 'office'])"
+    program = subprocess.Popen([sys.executable, "-c", run], env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)})
+    end = time.monotonic() + 20
+    while not (calls / "up").exists() and time.monotonic() < end:
+        time.sleep(0.05)
+    program.send_signal(signal.SIGKILL)
+    program.wait()
+    while "ended" not in (calls / "calls").read_text(encoding="utf-8") and time.monotonic() < end:
+        time.sleep(0.05)
+    assert "ended" in (calls / "calls").read_text(encoding="utf-8")
 
 
 def test_the_first_key_is_asked_before_the_app_starts(calls, capfd, monkeypatch):
@@ -128,12 +148,15 @@ def test_the_command_needs_no_tk(monkeypatch):
     assert end.value.code == 0
 
 
-def test_the_wheel_takes_the_program(tmp_path):
+@pytest.mark.parametrize("tag, path", [("manylinux_2_34_x86_64", "bin/freerdp-session-hub"),
+                                       ("macosx_12_0_arm64", "bin/freerdp-session-hub"),
+                                       ("win_amd64", "freerdp-session-hub.exe")])
+def test_the_wheel_takes_the_program(tmp_path, tag, path):
     from test_bundle_client import KIT_FILES, bundle_client, plain_wheel, tar_xz
 
-    data = tar_xz({**KIT_FILES, "top/bin/sdl-freerdp": b"a", "top/bin/freerdp-session-hub": b"h"})
+    data = tar_xz({**KIT_FILES, "top/bin/sdl-freerdp": b"a", f"top/{path}": b"h"})
     files = bundle_client.archive_files(data, "x.tar.xz")
-    wheel = bundle_client.bundle(plain_wheel(tmp_path), "manylinux_2_34_x86_64", files, tmp_path)
+    wheel = bundle_client.bundle(plain_wheel(tmp_path), tag, files, tmp_path)
     with zipfile.ZipFile(wheel) as z:
-        program = z.getinfo("rdp_kit_client/client/freerdp-session-hub")
+        program = z.getinfo(f"rdp_kit_client/client/{path.removeprefix('bin/')}")
         assert z.read(program) == b"h" and program.external_attr >> 16 & 0o111

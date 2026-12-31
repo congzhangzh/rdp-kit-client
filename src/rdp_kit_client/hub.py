@@ -1,4 +1,4 @@
-"""The session hub from where the app is: `rdp-kit-client hub connect <ID or name>` (Linux, a preview).
+"""The session hub from where the app is: `rdp-kit-client hub connect <ID or name>` (a preview).
 
 The work is freerdp-session-hub's, which the kit's client carries beside sdl-freerdp: it joins, asks
 the hub which computer an ID or a name means, and keeps the sealed line. Here are only the commands,
@@ -21,6 +21,7 @@ from pathlib import Path
 from rdp_kit_client import transport
 from rdp_kit_client.names import config_dir
 
+EXE = ".exe" if sys.platform == "win32" else ""
 NAME = "freerdp-session-hub"
 CLIENT = Path(__file__).parent / "client"
 PORT = 3395  # UDP and TCP, rdp-kit-server's hub.PORT
@@ -29,7 +30,8 @@ READY = 15  # seconds the helper has to reach the computer that `find` just call
 
 def _ours() -> str:
     """How the user starts these commands, for the ones we print: rdp-kit-client when it is a
-    `uv tool install`, the README's uvx rdp-kit-client otherwise."""
+    `uv tool install`, the README's uvx rdp-kit-client otherwise. On Windows always uvx: a terminal
+    waits for uvx, and not for a window program."""
     return ("rdp-kit-client" if "/uv/tools/" in sys.prefix else "uvx rdp-kit-client") + " hub"
 
 
@@ -46,9 +48,9 @@ def folder() -> Path:
 
 def program(name: str = NAME) -> str:
     """A program of this package; never one from PATH."""
-    path = CLIENT / name
-    if not sys.platform.startswith("linux") or not path.exists():
-        raise Stop("this version of rdp-kit-client has no session hub for this computer (Linux only for now).")
+    path = CLIENT / (name + EXE)
+    if not path.exists():
+        raise Stop("this version of rdp-kit-client has no session hub for this computer.")
     return str(path)
 
 
@@ -86,7 +88,7 @@ def join(args) -> int:
     host, port = place(args.hub)
     if (folder() / "hub.json").exists():
         raise Stop(f"this device is in a hub already: {_saved()[0]}. To leave it: {OURS} leave")
-    folder().mkdir(parents=True, exist_ok=True)
+    folder().mkdir(mode=0o700, parents=True, exist_ok=True)  # on Windows it is this that keeps others out
     folder().chmod(0o700)
     name = ["-"] if args.no_name else [args.name] if args.name else []
     code = subprocess.call(_command("join", "app", *name, args.code, hub=(host, str(port))))
@@ -148,6 +150,31 @@ def app_args(number: str, called: str, port: int, more: list[str]) -> list[str]:
             transport.ARG + transport.DEFAULT, "/size:1600x900", "/dynamic-resolution", "+clipboard", "/sound", "+auto-reconnect", *more]
 
 
+def helper_start(command: list[str]) -> tuple[subprocess.Popen, int]:
+    """The helper, and our end of a pipe. It runs only while that end is open: it says goodbye when we close
+    it, and also when this program was killed and can close nothing itself."""
+    theirs, ours = os.pipe()
+    more = {}
+    number = theirs
+    if sys.platform == "win32":
+        import msvcrt
+        number = msvcrt.get_osfhandle(theirs)
+        os.set_handle_inheritable(number, True)
+        more["startupinfo"] = subprocess.STARTUPINFO(lpAttributeList={"handle_list": [number]})
+    else:
+        more["pass_fds"] = (theirs,)
+    try:
+        # its options stand in front of the command
+        helper = subprocess.Popen([command[0], "--while", str(number), *command[1:]], stdout=subprocess.PIPE,
+                                  encoding="utf-8", errors="replace", **more)
+    except BaseException:
+        os.close(ours)
+        raise
+    finally:
+        os.close(theirs)
+    return helper, ours
+
+
 def connect(args) -> int:
     app = program("sdl-freerdp")
     words = list(args.computer)
@@ -160,15 +187,15 @@ def connect(args) -> int:
     number, called = found
     port = local_port(number)
     with socket.socket() as probe:
-        probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        if sys.platform != "win32":  # there it would share the port with whoever has it
+            probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
             probe.bind(("127.0.0.1", port))
         except OSError:
             raise Stop(f"port {port} of this computer is taken: is a connection to {called or what} open "
                        "already? Close it first.") from None
     # the helper asks about a key it sees for the first time: here, in the terminal, before anything is sent
-    helper = subprocess.Popen(_command("app", number, str(port)), stdout=subprocess.PIPE, encoding="utf-8",
-                              errors="replace")
+    helper, held = helper_start(_command("app", number, str(port)))
     ready, asked, reached = threading.Event(), threading.Event(), []
 
     def listen() -> None:
@@ -195,7 +222,7 @@ def connect(args) -> int:
     except KeyboardInterrupt:
         return 130
     finally:
-        helper.terminate()
+        os.close(held)
         try:
             helper.wait(5)
         except subprocess.TimeoutExpired:
@@ -210,7 +237,7 @@ def connect(args) -> int:
 def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog=OURS, allow_abbrev=False,
-        description="Reach your computers by an ID or a name, through a hub of your own (Linux, a preview).")
+        description="Reach your computers by an ID or a name, through a hub of your own (a preview).")
     sub = p.add_subparsers(dest="command", required=True, metavar="join | list | connect | name | leave")
     j = sub.add_parser("join", help="let this device in, with a code from whoever runs the hub", allow_abbrev=False)
     j.add_argument("hub", help=f"the hub's address, with :<port> when it isn't {PORT}")
