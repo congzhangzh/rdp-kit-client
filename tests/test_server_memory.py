@@ -464,6 +464,8 @@ def test_the_saved_list_keeps_its_rights_and_its_link(make_ui, home, tmp_path):
     ui._write_saved()
     assert ui.store.is_symlink() and real.stat().st_mode & 0o777 == 0o640
     assert json.loads(real.read_text(encoding="utf-8"))["lab"]["user"] == "changed"
+    if os.geteuid() == 0:  # a read-only file does not stop root (the container of the Linux tests)
+        return
     real.chmod(0o400)  # read-only by the user's hand: refused, as before
     with pytest.raises(PermissionError):
         ui._write_saved()
