@@ -5,6 +5,15 @@ Before a tag, rename "Unreleased" to that version: a release without its section
 before anything is published. The window shows these notes under *About*.
 Releases before 2026-11-07 had `0.x` tags; their sections keep those versions, with the date.
 
+## 20270101.4
+
+- When the window can't open, because there is no screen or the system has no font, the command says so in a sentence or two, names the packages to install, and ends with code 1. Before, it printed a long error text.
+- `hub connect --help` shows its help. Before, it took `--help` for the name of a computer. The help of every `hub` word has an example now.
+- In a low window the lines under "Running" (decoder, transport, hub) are shown now; before, the list took all the height.
+- The session hub itself can run on Windows and on a Mac too, with this version of the server.
+- Tests: none changed, new cases in `test_hub`, `test_hub_ui` and `test_start`.
+- How to update to this version: "Update now", or `uvx rdp-kit-client@latest`; if you installed it, `uv tool install rdp-kit-client@latest`.
+
 ## 20270101.3
 
 - Your hub in the window (a preview): *New*, "Join a hub…", paste the line from the hub's computer, and your computers stand in the list. Click one and press "Connect"; "Save" keeps it with its user, codec and devices. No terminal is needed. Tried on Linux, not yet on Windows and on a Mac.
