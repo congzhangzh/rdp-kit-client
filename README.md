@@ -112,7 +112,7 @@ uvx rdp-kit-client hub list                    # your computers, and which are o
 uvx rdp-kit-client hub connect <ID or name>    # the app's own options may follow, as /u:me
 ```
 
-The app can run on Linux, a Mac or Windows. The hub and the computer you reach need Linux for now. On Windows, type the commands as they stand here, with `uvx`, in Windows Terminal or PowerShell, even if you installed the app: only then does the terminal wait for your answer about the key.
+The app can run on Linux, a Mac or Windows. The computer you reach can run Linux, Windows or macOS. The hub itself needs Linux for now. `join` makes no firewall rule: when the direct way is blocked, the hub carries the connection, encrypted from end to end. On Windows, type the commands as they stand here, with `uvx`, in Windows Terminal or PowerShell, even if you installed the app: only then does the terminal wait for your answer about the key.
 
 How to run the hub and make the codes: [rdp-kit-server](https://github.com/congzhangzh/rdp-kit-server).
 The first connection to a computer shows its key and asks before anything of yours is
