@@ -129,7 +129,7 @@ class JoinWindow:
                 hub.place(where)
             except hub.Stop:
                 self.address_entry.focus_set()
-                self.say(tr("The hub's address"))
+                self.say(tr("Enter the hub's address."))
                 return
         self.say("")
         self.button.state(["disabled"])
@@ -240,7 +240,9 @@ class HubPart:
             self.hub_tree.column(column, width=text.measure(sample) + 8, stretch=column == "name")
         self.hub_tree.tag_configure("away", foreground="gray")
         self.hub_tree.pack(fill="both", expand=True)
-        self.hub_tree.bind("<Double-Button-1>", lambda e: self.hub_tree.identify_row(e.y) and self._hub_open())
+        self.hub_tree.bind("<<TreeviewSelect>>", lambda _: self._hub_clicked())
+        self.hub_tree.bind("<Double-Button-1>",
+                           lambda e: self.hub_tree.identify_row(e.y) in self.hub_tree.selection() and self._hub_open())
         self.hub_tree.bind("<Return>", lambda _: self._hub_open() or "break")  # not the window's own Connect
         self.hub_note = ttk.Label(self.hub_box, wraplength=230, justify="left")
         self.hub_note.pack(anchor="w", fill="x")
@@ -326,7 +328,6 @@ class HubPart:
                 self.hub_box.pack(fill="x", before=self.saved_buttons)
             else:
                 self.hub_box.pack_forget()
-        chosen = self.hub_tree.selection()
         self.hub_tree.delete(*self.hub_tree.get_children())
         needle = self.filter.get().strip().lower()
         for c in sorted(self.hub_list, key=lambda c: (c.name.lower() or "~", c.number)):
@@ -335,7 +336,6 @@ class HubPart:
             state = on_off(c.state != "off") if c.state else ""
             self.hub_tree.insert("", "end", iid=c.number, values=(c.name, hub.spaced(c.number), state),
                                  tags=("away",) if c.state in ("", "off") else ())
-        self.hub_tree.selection_set([c for c in chosen if self.hub_tree.exists(c)])
         self._hub_form()
 
     def _hub_name(self, number: str) -> str:
@@ -345,37 +345,62 @@ class HubPart:
         """"office (482 913 007)", or the ID alone."""
         return hub.label(number, self._hub_name(number))
 
-    def _hub_open(self):
-        """Double-click: the saved connection of this computer starts. Without one the form opens with the way
-        filled in, and asks for the rest."""
+    def _hub_clicked(self):
+        """One click, or the arrow keys: the form shows this computer, as in the saved list. The selection
+        follows the form too (_hub_form), and then there is nothing to do."""
         number = next(iter(self.hub_tree.selection()), "")
-        if not number:
+        if not number or number == self.vars["hub_id"].get():
             return
-        names = sorted(n for n, v in self.saved.items() if v.get("hub_id") == number)
-        if next((c.state for c in self.hub_list if c.number == number), "") == "off":
-            self._hub_say(why_text("off", self._hub_label(number)), number)
-            self._hub_look(now=True)  # it may be on by now
-            return
-        self._hub_say("")
-        if names:
-            name = self.current if self.current in names else names[0]
-            if name != self.current:
-                if not self._may_leave():
-                    return
-                self.current = name
-                self._fill(name, self.saved[name], self.passwords.get(name, ""))
-                self._select_current()
-            self._connect()
-        elif self.vars["hub_id"].get() != number and self._may_leave():
+        if self._hub_fill(number):
+            self._hub_say(why_text("off", self._hub_label(number)) if self._hub_off(number) else "", number)
+        else:
+            self._hub_form()  # the one that stayed, after Cancel
+
+    def _hub_off(self, number: str) -> bool:
+        return any(c.number == number and c.state == "off" for c in self.hub_list)
+
+    def _hub_saved(self, number: str) -> list[str]:
+        """The saved connections of this computer, the one in the form first."""
+        return sorted((n for n, v in self.saved.items() if v.get("hub_id") == number),
+                      key=lambda n: (n != self.current, n))
+
+    def _hub_fill(self, number: str) -> bool:
+        """The form for this computer: its saved connection, else a new one with the way filled in. False when
+        the form stays as it is, for what was changed there."""
+        if not self._may_leave():
+            return False
+        if names := self._hub_saved(number):
+            self.current = names[0]
+            self._fill(names[0], self.saved[names[0]], self.passwords.get(names[0], ""))
+        else:
             self.current = None
             name = self._hub_name(number)
             # never the name of another saved connection: Save would write over it
             self._fill(name if name and name not in self.saved else self._hub_label(number),
                        {"hub_id": number}, "")
-            self._select_current()
-            self.tabs.select(0)
-            self.user_entry.focus_set()
+        self._select_current()
+        return True
+
+    def _hub_open(self):
+        """Double-click, or Return: a saved connection starts, and a new one that has its user and password.
+        Else the form asks for them."""
+        number = next(iter(self.hub_tree.selection()), "")
+        if not number:
+            return
+        shown = self.vars["hub_id"].get() == number
+        saved = self._hub_saved(number)
+        if not (shown and (self.current in saved or not saved)) and not self._hub_fill(number):
+            self._hub_form()
+            return
+        if self._hub_off(number):
+            self._hub_say(why_text("off", self._hub_label(number)), number)
+            self._hub_look(now=True)  # it may be on by now
+            return
+        self._hub_say("")
+        if self.current in self._hub_saved(number) or (self.vars["user"].get().strip() and self.password.get()):
+            self._connect()
         else:
+            self.tabs.select(0)
             self.user_entry.focus_set()
 
     # ---- the form ----------------------------------------------------------
@@ -423,6 +448,11 @@ class HubPart:
             for widget in widgets:
                 widget.grid() if there else widget.grid_remove()
         self.gateway_entry.state(["disabled" if chosen else "!disabled"])
+        # its command works only while a session's helper runs
+        self.copy_button.state(["disabled" if chosen else "!disabled"])
+        row = (number,) if number and self.hub_tree.exists(number) else ()
+        if self.hub_tree.selection() != row:
+            self.hub_tree.selection_set(row)
         if chosen:
             self.cert_box.grid_remove()
             self.hub_cert.grid()

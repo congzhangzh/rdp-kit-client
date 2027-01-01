@@ -56,6 +56,8 @@ elif what == "app":
         note(["told", told])
         if told != f"yes {how['key']}\\n":
             say("! why no"); sys.exit(1)
+        if how.get("hub_gone"):
+            until_let_go(); note([what, "let go"]); sys.exit(1)
     say("! ready direct")
     until_let_go()
     note(["ended"])
@@ -219,7 +221,7 @@ def test_join_with_the_line_as_printed(make_ui, fake_client, helper, boxes):
     window.line.set(f"uvx rdp-kit-client hub join <hub> {CODE}")
     assert window.where.winfo_manager()
     window.join()
-    assert helper.calls() == []  # no address yet
+    assert window.note.cget("text") == "Enter the hub's address." and helper.calls() == []
     window.address.set("hub.example")
     window.join()
     pump(ui, lambda: ui.hub_list)
@@ -397,6 +399,117 @@ def test_saved_it_is_one_double_click(ui, helper, fake_client):
     args = connected(fake_client)
     assert "/size:800x600" in args and "/transport:tcp" in args and "/p:pw" in args
     pump(ui, lambda: not ui.sessions)
+
+
+def press(ui, number, times=1):
+    """Real button events on that computer's row, with their time: without one, any two are a double-click."""
+    ui.root.update()
+    x, y, width, height = ui.hub_tree.bbox(number)
+    for _ in range(times):
+        at = {"x": x + 5, "y": y + height // 2, "time": time.monotonic_ns() // 1_000_000 % 2**31}
+        ui.hub_tree.event_generate("<ButtonPress-1>", **at)
+        ui.hub_tree.event_generate("<ButtonRelease-1>", **at)
+    ui.root.update()
+
+
+def test_one_click_fills_the_form_and_connect_works(ui, boxes, fake_client):
+    press(ui, OFFICE)
+    assert ui.name.get() == "office" and ui.vars["hub_id"].get() == OFFICE and not ui.sessions
+    ui.vars["user"].set("alice")
+    ui.password.set("pw")
+    button(ui, "Connect").invoke()
+    pump(ui, lambda: fake_client.exists())
+    assert boxes == [] and f"/port:{hub.local_port(OFFICE)}" in connected(fake_client)
+    pump(ui, lambda: not ui.sessions)
+
+
+def test_one_click_on_a_computer_that_is_off(ui, helper):
+    press(ui, LAPTOP)
+    assert ui.vars["hub_id"].get() == LAPTOP and ui.name.get() == "old-laptop"
+    assert ui.hub_note.cget("text") == "old-laptop (392 359 702) is off."
+    press(ui, OFFICE)
+    assert ui.vars["hub_id"].get() == OFFICE and ui.hub_note.cget("text") == ""
+
+
+@pytest.mark.parametrize("answer, shown", [("cancel", OFFICE), ("discard", LAPTOP)])
+def test_one_click_asks_about_unsaved_changes_first(ui, monkeypatch, answer, shown):
+    asked = []
+    monkeypatch.setattr(app, "ask_unsaved", lambda *_: asked.append(1) or answer)
+    press(ui, OFFICE)
+    assert asked == []
+    ui.vars["user"].set("alice")
+    press(ui, LAPTOP)
+    assert asked == [1] and ui.vars["hub_id"].get() == shown and ui.hub_tree.selection() == (shown,)
+    assert ui.vars["user"].get() == ("alice" if shown == OFFICE else "")
+
+
+def test_the_selection_follows_the_form(ui, helper):
+    ui.saved = {"media-pc": {**app.FIELDS, "host": "192.0.2.3"}, "work": {**app.FIELDS, "hub_id": OFFICE, "user": "bob"}}
+    ui._refresh_saved()
+    press(ui, OFFICE)
+    assert ui.current == "work" and ui.vars["user"].get() == "bob"
+    ui.saved_list.selection_clear(0, "end")
+    ui.saved_list.selection_set(0)
+    ui._on_select()
+    assert ui.current == "media-pc" and ui.hub_tree.selection() == ()
+    ui._hub_look(now=True)
+    pump(ui, lambda: not ui.hub_asking)
+    ui.root.update()
+    assert ui.current == "media-pc" and ui.vars["host"].get() == "192.0.2.3"  # a new list changes no form
+    time.sleep(0.6)  # not a double-click with the one before
+    press(ui, OFFICE)
+    assert ui.current == "work"
+
+
+def test_a_double_click_connects_once_user_and_password_are_there(ui, fake_client):
+    press(ui, OFFICE, 2)
+    answered(ui)
+    assert ui.vars["hub_id"].get() == OFFICE and not ui.sessions and not fake_client.exists()
+    ui.vars["user"].set("alice")
+    ui.password.set("pw")
+    time.sleep(0.6)  # not a third and fourth click
+    press(ui, OFFICE, 2)
+    pump(ui, lambda: fake_client.exists())
+    pump(ui, lambda: not ui.sessions)
+
+
+def test_a_hub_that_goes_away_during_the_question(ui, helper, fake_client, monkeypatch):
+    monkeypatch.setattr(hub, "READY", 1)
+    helper.how(asks=True, hub_gone=True)
+    choose(ui)
+    ui.password.set("pw")
+    ui._connect()
+    pump(ui, lambda: ui.hub_questions)
+    end = time.monotonic() + 2
+    pump(ui, lambda: time.monotonic() > end)  # the person takes longer than READY
+    assert ui.hub_questions and ui.sessions
+    start = time.monotonic()
+    next(iter(ui.hub_questions.values())).yes.invoke()
+    pump(ui, lambda: not ui.sessions, timeout=8)
+    assert time.monotonic() - start > 0.9  # anew, from the answer
+    assert ui.hub_note.cget("text").startswith("The hub doesn't answer.")
+    assert not fake_client.exists() and ["app", "let go"] in helper.calls()
+
+
+def test_the_lines_under_running_are_not_cut(ui):
+    for width in (110, 260):
+        ui.hub_took_note.configure(text="office (482 913 007): connected through the hub")
+        ui.transport_note.configure(text="office [1]: transport TCP (QUIC got no answer at 127.0.0.1:20749)")
+        ui.root.update()
+        ui.hub_took_note.master.master.sashpos(0, width)
+        ui.root.update()
+        for note in (ui.hub_took_note, ui.transport_note):
+            assert 0 < note.winfo_reqwidth() <= note.winfo_width() and note.winfo_reqheight() <= note.winfo_height()
+
+
+def test_copy_command_is_grey_through_a_hub(ui):
+    copy = button(ui, "Copy command")
+    assert copy.instate(["!disabled"])
+    choose(ui)
+    assert copy.instate(["disabled"])
+    ui.hub_reach.set("address")
+    ui._hub_reached()
+    assert copy.instate(["!disabled"])
 
 
 def test_a_new_form_never_takes_a_saved_name(ui):

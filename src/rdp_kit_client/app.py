@@ -2432,7 +2432,8 @@ class App(hub_ui.HubPart, ttk.Frame):
         self.connect_button = ttk.Button(buttons, text=tr("Connect"), command=self._connect)
         self.connect_button.pack(side="left")
         ttk.Button(buttons, text=tr("Disconnect"), command=self._disconnect).pack(side="left", padx=4)
-        ttk.Button(buttons, text=tr("Copy command"), command=self._copy_command).pack(side="left")
+        self.copy_button = ttk.Button(buttons, text=tr("Copy command"), command=self._copy_command)
+        self.copy_button.pack(side="left")
         ttk.Button(buttons, text=tr("Clear log"),
                    command=lambda: self.log.delete("1.0", "end")).pack(side="right")
         ttk.Button(buttons, text=tr("About"), command=self._about).pack(side="right")
@@ -2466,6 +2467,14 @@ class App(hub_ui.HubPart, ttk.Frame):
         # through a hub: whether the newest session goes to the computer directly or by the hub
         self.hub_took_note = ttk.Label(left, text="", wraplength=200, justify="left")
         self.hub_took_note.pack(anchor="w", fill="x")
+        under_running = (self.decoder_note, self.hidpi_live, self.rows_note, self.camera_note,
+                         self.transport_note, self.hub_took_note)
+
+        def narrower(event):  # the column is as wide as the user makes it: no line is cut there
+            for note in under_running:
+                note.configure(wraplength=max(60, event.width - 4))
+
+        left.bind("<Configure>", narrower)
         panes.add(left, weight=0)
         right = ttk.Frame(panes)
         log_bar = ttk.Frame(right)

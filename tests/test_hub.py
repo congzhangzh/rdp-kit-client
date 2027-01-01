@@ -99,6 +99,19 @@ def test_the_first_key_is_asked_before_the_app_starts(calls, capfd, monkeypatch)
     assert not (calls / "app").exists()
 
 
+def test_the_hub_goes_away_during_the_question(calls, capfd, monkeypatch):
+    joined()
+    monkeypatch.setattr(hub, "READY", 1)
+    (calls / hub.NAME).write_text(PROGRAM.replace('echo "00:00:01.000Z the hub says: ready"', """echo "00:00:01.000Z \
+first connection to office (482 913 007): the user is asked about its key"; printf "Is this the key? [y/N] " >&2; sleep 2
+    echo "The app's window may now ask about a certificate." >&2"""), encoding="utf-8")
+    start = time.monotonic()
+    assert hub.main(["connect", "office"]) == 2
+    assert 2.9 < time.monotonic() - start < 10
+    said = capfd.readouterr().err
+    assert said.index("[y/N]") < said.index("The hub doesn't answer.") and not (calls / "app").exists()
+
+
 def test_no_answer_starts_no_app(calls, capfd, monkeypatch):
     joined()
     monkeypatch.setattr(hub, "READY", 0.3)

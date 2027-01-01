@@ -11,6 +11,7 @@ computer's key through a pipe. Program, Way and what stands around them are for 
 """
 
 import argparse
+import codecs
 import json
 import os
 import re
@@ -32,6 +33,7 @@ NAME = "freerdp-session-hub"
 CLIENT = Path(__file__).parent / "client"
 PORT = 3395  # UDP and TCP, rdp-kit-server's hub.PORT
 READY = 15  # seconds the helper has to reach the computer that `find` just called on
+ANSWERED = "may now ask about a certificate"  # of the helper's sentence after a yes
 
 
 def _ours() -> str:
@@ -186,9 +188,10 @@ def app_args(number: str, called: str, port: int, more: list[str]) -> list[str]:
 def helper_start(command: list[str], window: bool = False, answers: bool = False) -> tuple[subprocess.Popen, int]:
     """The helper, and our end of a pipe. It runs only while that end is open: it says goodbye when we close
     it, and also when this program was killed and can close nothing itself.
-    window: it speaks to the window, whose end of its stdin is for one answer (answers), else closed."""
+    window: it speaks to the window, whose end of its stdin is for one answer (answers), else closed.
+    In a terminal it reads the keyboard itself, and only what it says comes through us."""
     theirs, ours = os.pipe()
-    more = {}
+    more = {"stderr": subprocess.PIPE}
     number = theirs
     if sys.platform == "win32":
         import msvcrt
@@ -198,7 +201,7 @@ def helper_start(command: list[str], window: bool = False, answers: bool = False
     else:
         more["pass_fds"] = (theirs,)
     if window:
-        more |= {"stdin": subprocess.PIPE if answers else subprocess.DEVNULL, "stderr": subprocess.PIPE}
+        more |= {"stdin": subprocess.PIPE if answers else subprocess.DEVNULL}
         if sys.platform == "win32":
             more["creationflags"] = subprocess.CREATE_NO_WINDOW
     try:
@@ -225,6 +228,17 @@ def port_free(port: int) -> bool:
     return True
 
 
+def _until_ready(settled: threading.Event, asked: threading.Event, answered: threading.Event) -> None:
+    """READY seconds for the helper. Not while a person is asked about a key: that takes the time it takes.
+    After the answer they count anew, for the hub may have gone away meanwhile."""
+    end, anew = time.monotonic() + READY, False
+    while not settled.wait(0.1):
+        if answered.is_set() and not anew:
+            end, anew = time.monotonic() + READY, True
+        if (anew or not asked.is_set()) and time.monotonic() >= end:
+            return
+
+
 def connect(args) -> int:
     app = program("sdl-freerdp")
     words = list(args.computer)
@@ -241,7 +255,7 @@ def connect(args) -> int:
                    "already? Close it first.")
     # the helper asks about a key it sees for the first time: here, in the terminal, before anything is sent
     helper, held = helper_start(_command("app", number, str(port)))
-    ready, asked, reached = threading.Event(), threading.Event(), []
+    ready, asked, answered, reached = threading.Event(), threading.Event(), threading.Event(), []
 
     def listen() -> None:
         for line in helper.stdout:
@@ -254,13 +268,27 @@ def connect(args) -> int:
                 ready.set()
         ready.set()  # it has ended
 
+    def pass_on() -> None:
+        """Its words for the person, the question too, which has no line end. It says ANSWERED after a yes."""
+        said, decoder = "", codecs.getincrementaldecoder("utf-8")("replace")
+        while chunk := helper.stderr.buffer.read1(4096):
+            text = decoder.decode(chunk)
+            sys.stderr.write(text)
+            sys.stderr.flush()
+            said = (said + text)[-4096:]
+            if ANSWERED in said:
+                answered.set()
+
     threading.Thread(target=listen, daemon=True).start()
+    words = threading.Thread(target=pass_on, daemon=True)
+    words.start()
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
     try:
-        while not ready.wait(READY) and asked.is_set():
-            pass  # a person takes the time it takes
+        _until_ready(ready, asked, answered)
         if ready.is_set() and not reached:
             return helper.wait() or 1  # it has ended, and said why
+        if not reached and answered.is_set():
+            raise Stop("The hub doesn't answer. It may be off, or your network doesn't let you through.")
         if not reached:  # then its key was not checked either: the app doesn't start
             raise Stop(f"{called or what} was not reached within {READY} seconds. Try again.")
         code = subprocess.call([app, *app_args(number, called, port, more)])
@@ -272,6 +300,7 @@ def connect(args) -> int:
             helper.wait(5)
         except subprocess.TimeoutExpired:
             helper.kill()
+        words.join(1)  # its last words before ours
     if code != 0:  # what the hub knows about it: off, removed, no answer
         time.sleep(0.2)
         if find(number, quiet=True):
@@ -492,6 +521,7 @@ class Way:
         self._say, self._ask, self._took = say, ask, took
         self._program: Program | None = None
         self._key = ""
+        self._answered = threading.Event()
         self._stopped = False
         self._lock = threading.Lock()
 
@@ -543,15 +573,20 @@ class Way:
 
         listener = threading.Thread(target=listen, daemon=True)
         listener.start()
-        while not settled.wait(READY) and asked.is_set():
-            pass  # a person takes the time it takes
+        _until_ready(settled, asked, self._answered)
         if reached and not self._stopped:
             return True
-        if not settled.is_set():
+        late = not settled.is_set()
+        if late:
             self._say(f"it was not reached within {READY} seconds")
         program_.wait()
         listener.join(1)
-        self.why = "" if self._stopped else program_.why or "failed"
+        if self._stopped:
+            self.why = ""
+        elif late and self._answered.is_set():
+            self.why = "silent"
+        else:
+            self.why = program_.why or "failed"
         return False
 
     def ask_why(self) -> None:
@@ -565,6 +600,7 @@ class Way:
     def answer(self, yes: bool) -> None:
         if self._program:
             self._program.answer(self._key if yes else "")
+            self._answered.set()
 
     def stop(self) -> None:
         """Without waiting, from any thread."""

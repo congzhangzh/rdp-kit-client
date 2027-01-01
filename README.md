@@ -98,9 +98,9 @@ What is asked, and of whom: one request over https to GitHub (`api.github.com`) 
 ## Connect by an ID, through a hub of your own (a preview)
 
 In the window: *New → Join a hub…*, and paste the line that `hub invite app` printed on the hub's computer. Your
-computers then stand under *Your hub*, with their ID and whether they are on. Double-click one, give the user and the
-password, and *Save* keeps it with all its settings, like any other connection. At the first connection a window shows
-the computer's key and asks before anything of yours is sent. The certificate is always asked about on this way:
+computers then stand under *Your hub*, with their ID and whether they are on. Click one, give the user and the
+password, and *Connect*; *Save* keeps it with all its settings, like any other connection, and a double-click then
+connects at once. At the first connection a window shows the computer's key and asks before anything of yours is sent. The certificate is always asked about on this way:
 *Certificate*, the gateway, the proxy and extra arguments that would change where the connection goes or what is
 trusted don't count there, and the window says which ones it leaves out.
 

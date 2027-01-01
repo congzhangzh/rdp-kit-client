@@ -691,7 +691,7 @@ TEXTS = {
         "No computer has joined this hub yet.":
             "还没有电脑加入这个 hub。",
         "Look again":
-            "重新查看",
+            "刷新",
         "Reach it":
             "连接方式",
         "by its address":
@@ -706,6 +706,8 @@ TEXTS = {
             '粘贴 hub 电脑上 "hub invite app" 显示的那一行。',
         "Join":
             "加入",
+        "Enter the hub's address.":
+            "请输入 hub 的地址。",
         "The hub's address":
             "hub 的地址",
         "This app will then see all the computers of this hub. Join only a hub of somebody you trust.":
@@ -735,7 +737,7 @@ TEXTS = {
         "{name} is on, but its desktop server doesn't answer.":
             "{name} 在线，但它的桌面服务器没有回应。",
         "The hub doesn't answer. It may be off, or your network doesn't let you through.":
-            "hub 没有回应。它可能没有运行，或者你的网络不让你通过。",
+            "hub 没有回应。它可能没有运行，或者你的网络阻止了连接。",
         "This app was taken off the hub.":
             "这个应用已被移出 hub。",
         "This code has been used already. Ask for a new one.":
@@ -747,7 +749,7 @@ TEXTS = {
         "Left out, because the way goes through the hub: {options}":
             "因为通过 hub 连接，以下选项没有使用：{options}",
         "This hub doesn't know {name}.":
-            "这个 hub 不认识 {name}。",
+            "这个 hub 里没有 {name}。",
         "The hub doesn't know this code. Ask for a new one.":
             "hub 不认识这个邀请码。请索取新的。",
         "Four desktops are open through this hub, and that is the most. Close one first.":
@@ -1271,7 +1273,7 @@ TEXTS = {
         "Join a hub{dots}":
             "ハブに参加{dots}",
         "Your hub":
-            "あなたのハブ",
+            "自分のハブ",
         "(on)":
             "(オン)",
         "(off)":
@@ -1294,6 +1296,8 @@ TEXTS = {
             'ハブのコンピューターで "hub invite app" が表示した行を貼り付けてください。',
         "Join":
             "参加する",
+        "Enter the hub's address.":
+            "ハブのアドレスを入力してください。",
         "The hub's address":
             "ハブのアドレス",
         "This app will then see all the computers of this hub. Join only a hub of somebody you trust.":
@@ -1335,9 +1339,9 @@ TEXTS = {
         "Left out, because the way goes through the hub: {options}":
             "ハブ経由のため、次のオプションは使いません：{options}",
         "This hub doesn't know {name}.":
-            "このハブは {name} を知りません。",
+            "このハブに {name} はありません。",
         "The hub doesn't know this code. Ask for a new one.":
-            "ハブはこのコードを知りません。新しいコードをもらってください。",
+            "このコードはこのハブのものではありません。新しいコードをもらってください。",
         "Four desktops are open through this hub, and that is the most. Close one first.":
             "このハブ経由で開いているデスクトップは 4 つで、これが上限です。先に 1 つ閉じてください。",
         "A connection to {name} seems to be open already. Close it first.":
@@ -1883,6 +1887,8 @@ TEXTS = {
             "Collez la ligne affichée par « hub invite app » sur l'ordinateur du hub.",
         "Join":
             "Rejoindre",
+        "Enter the hub's address.":
+            "Saisissez l'adresse du hub.",
         "The hub's address":
             "Adresse du hub",
         "This app will then see all the computers of this hub. Join only a hub of somebody you trust.":
