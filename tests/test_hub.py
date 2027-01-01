@@ -33,6 +33,7 @@ esac
 @pytest.fixture
 def calls(monkeypatch, tmp_path):
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))  # macOS: config_dir() is in ~/Library
     monkeypatch.setattr(hub, "CLIENT", tmp_path)
     for name, text in ((hub.NAME, PROGRAM), ("sdl-freerdp", '#!/bin/sh\nprintf "app-is:%s\\n" "$@" >> '
                                              '"$(dirname "$0")/app"\nexit $(cat "$(dirname "$0")/code")\n')):

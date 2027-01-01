@@ -2,6 +2,7 @@
 
 import subprocess
 import sys
+import threading
 import time
 
 import pytest
@@ -121,7 +122,11 @@ def test_children_end_when_rdp_kit_client_dies(tmp_path):
                                 errors="replace")
     found = pids(tmp_path)
     try:
-        assert launcher.stdout.readline().strip() == "ready"
+        giving_up = threading.Timer(60, launcher.kill)  # readline() itself has no limit
+        giving_up.start()
+        said = launcher.stdout.readline().strip()
+        giving_up.cancel()
+        assert said == "ready"
         launcher.kill()
         launcher.wait()
         assert set(gone(found)) == expected_escapes()
