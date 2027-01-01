@@ -63,7 +63,7 @@ That is all: the wheel for your platform carries the FreeRDP SDL client, one pro
 
 | Platform | Client in the wheel |
 |----------|---------------------|
-| Linux x86_64, aarch64 | yes, with glibc 2.34 or newer (RHEL 9, Debian 12, Ubuntu 22.04, Fedora 35 and newer) and PulseAudio's `libpulse.so.0`, which every desktop has (else `sudo apt install libpulse0`) |
+| Linux x86_64, aarch64 | yes, with glibc 2.34 or newer (RHEL 9, Debian 12, Ubuntu 22.04, Fedora 35 and newer) and what every desktop has: PulseAudio's `libpulse.so.0` and fonts with `fontconfig` (else `sudo apt install libpulse0 fontconfig fonts-dejavu-core`) |
 | macOS 12 and newer, Apple Silicon | yes |
 | Windows 10 and 11, x86_64 and ARM64 | yes |
 | Anything else (an Intel Mac, musl, an older glibc, a BSD) | no: the same RDP Kit Client without a client, see below |
