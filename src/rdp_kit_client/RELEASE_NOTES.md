@@ -5,6 +5,12 @@ Before a tag, rename "Unreleased" to that version: a release without its section
 before anything is published. The window shows these notes under *About*.
 Releases before 2026-11-07 had `0.x` tags; their sections keep those versions, with the date.
 
+## 20270101.5
+
+- The same window as 20270101.4, released together with the new manual. If you have that one, you don't need to update.
+- The manual is one booklet now, in English, 中文, 日本語 and français: https://congzhangzh.github.io/freerdp-web/manual.html
+- Tests: none changed.
+
 ## 20270101.4
 
 - When the window can't open, because there is no screen or the system has no font, the command says so in a sentence or two, names the packages to install, and ends with code 1. Before, it printed a long error text.
