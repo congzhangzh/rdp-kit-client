@@ -5,6 +5,14 @@ Before a tag, rename "Unreleased" to that version: a release without its section
 before anything is published. The window shows these notes under *About*.
 Releases before 2026-11-07 had `0.x` tags; their sections keep those versions, with the date.
 
+## 20270101.2
+
+- This version brings what 20270101.1 was to bring; that one never came out as a package, because seven tests failed on a Mac by a fault of the tests themselves.
+- `hub join`, `hub list` and `hub connect` work on a Mac and on Windows too (a preview). The hub and the computer you reach need Linux for now.
+- On a Linux server with several users, QUIC works from the first connection after a logout, once you have logged in over QUIC before. The server needs 20270101.1 or newer.
+- Tests changed: `test_hub` (a home folder of its own on a Mac too), `test_contain` (a wait ends after 60 seconds).
+- How to update to this version: "Update now", or `uvx rdp-kit-client@latest`; if you installed it, `uv tool install rdp-kit-client@latest`.
+
 ## 20270101.1
 
 - `hub join`, `hub list` and `hub connect` work on a Mac and on Windows too (a preview). The hub and the computer you reach need Linux for now.
