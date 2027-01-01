@@ -1,6 +1,8 @@
 """Starting without Tk, and the glyphs for a Tk without Xft; no display needed."""
 
 import json
+import os
+import subprocess
 import sys
 
 import pytest
@@ -56,6 +58,48 @@ def test_without_tk_it_says_what_to_do(monkeypatch):
         start.main()
     assert "uvx --managed-python rdp-kit-client" in str(stop.value.code)
     assert "python3-tk" in str(stop.value.code)
+
+
+FONT = """Can't find a usable tk.tcl in the following directories:
+    //zipfs:/app/tk_library //zipfs:/lib/tk
+
+/opt/python/lib/tk9.0/tk.tcl: failed to allocate font due to internal system font engine problem
+failed to allocate font due to internal system font engine problem
+    while executing
+"font metrics $font -linespace"
+
+
+This probably means that tk wasn't installed properly.
+"""  # Tk 9.0.3 of python-build-standalone's 3.13.18, on a Debian 13 without fontconfig
+
+
+@pytest.mark.parametrize("tk_says, words, not_words", [
+    ("no display name and no $DISPLAY environment variable", "there is no screen here", "apt"),
+    ('couldn\'t connect to display ":77"', "there is no screen here", "apt"),
+    (FONT, "sudo apt install fontconfig fonts-dejavu-core", "tk.tcl"),
+    ("something else", "Tk says: something else", "screen"),
+])
+def test_when_tk_cannot_start_it_says_why_and_ends_with_1(monkeypatch, tk_says, words, not_words):
+    def no_window():
+        raise app.tk.TclError(tk_says)
+    monkeypatch.setattr(app, "move_client_hotkeys", lambda: None)
+    monkeypatch.setattr(app, "set_dpi_awareness", lambda: None)
+    monkeypatch.setattr(app.tk, "Tk", no_window)
+    with pytest.raises(SystemExit) as stop:
+        app.main()
+    said = stop.value.code  # a text: Python prints it and ends with 1
+    assert said.startswith("RDP Kit Client can't open its window") and words in said and not_words not in said
+    assert len(said.splitlines()) <= 3
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="a screen is a DISPLAY only on Linux")
+def test_without_a_screen_there_is_no_traceback(tmp_path):
+    env = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY")}
+    done = subprocess.run([sys.executable, "-c", "import sys; sys.argv[1:] = []; from rdp_kit_client import start; "
+                           "start.main()"], env={**env, "HOME": str(tmp_path), "XDG_CONFIG_HOME": str(tmp_path)},
+                          capture_output=True, encoding="utf-8", errors="replace", timeout=60, check=False)
+    assert done.returncode == 1 and done.stdout == ""
+    assert done.stderr.startswith("RDP Kit Client can't open its window: there is no screen here."), done.stderr
 
 
 class FakeTk:

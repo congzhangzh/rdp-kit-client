@@ -5016,7 +5016,11 @@ class App(hub_ui.HubPart, ttk.Frame):
 def main():
     move_client_hotkeys()
     set_dpi_awareness()  # Windows, before Tk reads the DPI
-    root = tk.Tk()
+    try:
+        root = tk.Tk()
+    except tk.TclError as e:  # no screen, or no font: a word about it, no traceback
+        from rdp_kit_client.start import no_window_message
+        sys.exit(no_window_message(str(e)))
     match_tk_scaling(root)
     root.title(f"{NAME} {__version__}")  # not "FreeRDP": the session window's ("FreeRDP: host")
     root.minsize(760, 640)

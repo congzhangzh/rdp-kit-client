@@ -43,6 +43,19 @@ def no_tk_message() -> str:
             "sudo dnf install python3-tkinter (Fedora), brew install python-tk (Homebrew).")
 
 
+def no_window_message(tk_says: str) -> str:
+    """Tk is there and can't start: why, and what to do. tk_says: its TclError, which for a missing font is
+    twenty lines about a tk.tcl that it "can't find"."""
+    if tk_says.startswith(("no display", "couldn't connect to display")):
+        return ("RDP Kit Client can't open its window: there is no screen here. Start it from your desktop.\n"
+                f"(Tk says: {tk_says})")
+    if "failed to allocate font" in tk_says:
+        return ("RDP Kit Client can't open its window: this system has no font, or no fontconfig to find one. Install both:\n"
+                "sudo apt install fontconfig fonts-dejavu-core (Debian, Ubuntu),\n"
+                "sudo dnf install fontconfig dejavu-sans-fonts (Fedora).")
+    return f"RDP Kit Client can't open its window. Tk says: {tk_says}"
+
+
 USAGE = ("usage: rdp-kit-client [--version | --help]\n"
          "       rdp-kit-client update [--check]\n"
          "       rdp-kit-client hub ...\n"
