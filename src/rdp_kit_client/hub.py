@@ -240,8 +240,11 @@ def _until_ready(settled: threading.Event, asked: threading.Event, answered: thr
 
 
 def connect(args) -> int:
-    app = program("sdl-freerdp")
     words = list(args.computer)
+    if {"-h", "--help"} & set(words):
+        args.help()
+        return 0
+    app = program("sdl-freerdp")
     # the ID may come as three words; what begins with / + or - is for the app
     first = next((i for i, w in enumerate(words) if w[:1] in "/+-"), len(words))
     what, more = " ".join(words[:first]), words[first:]
@@ -623,22 +626,33 @@ def parser() -> argparse.ArgumentParser:
         prog=OURS, allow_abbrev=False,
         description="Reach your computers by an ID or a name, through a hub of your own (a preview).")
     sub = p.add_subparsers(dest="command", required=True, metavar="join | list | connect | name | leave")
-    j = sub.add_parser("join", help="let this device in, with a code from whoever runs the hub", allow_abbrev=False)
+
+    def word(what: str, does: str, example: str, **more) -> argparse.ArgumentParser:
+        """One word: what it does, its arguments, an example."""
+        return sub.add_parser(what, help=does, description=does[0].upper() + does[1:] + ".",
+                              epilog=f"Example: {OURS} {what} {example}".rstrip(),
+                              formatter_class=argparse.RawDescriptionHelpFormatter, **more)
+
+    j = word("join", "let this device in, with a code from whoever runs the hub", "hub.example.org <code>",
+             allow_abbrev=False)
     j.add_argument("hub", help=f"the hub's address, with :<port> when it isn't {PORT}")
-    j.add_argument("code")
+    j.add_argument("code", help="from whoever runs the hub (rdp-kit-server hub invite app), good once, for 10 minutes")
     names = j.add_mutually_exclusive_group()
     names.add_argument("--name", help="this device's name in the hub (default: its host name)")
     names.add_argument("--no-name", action="store_true", help="no name, only the ID")
     j.set_defaults(run=join)
-    sub.add_parser("list", help="your computers, and which are on").set_defaults(run=show)
-    c = sub.add_parser("connect", help="open a computer's desktop", prefix_chars="\0")
-    c.add_argument("computer", nargs="+", metavar="ID or name [the app's own options, as /u:me]")
-    c.set_defaults(run=connect)
-    n = sub.add_parser("name", help="another name for this device", allow_abbrev=False)
-    n.add_argument("name", nargs="?")
+    word("list", "show your computers, and which are on", "").set_defaults(run=show)
+    # what begins with - is the app's own here, for argparse too: so --help is one of its words (connect)
+    c = word("connect", "open a computer's desktop", "office /u:me", prefix_chars="\0", add_help=False,
+             usage=f"{OURS} connect [-h] computer [option ...]")
+    c.add_argument("computer", nargs="+", help="its ID or its name, as `list` shows them; after it the app's own "
+                   "options may follow, as /u:me")
+    c.set_defaults(run=connect, help=c.print_help)
+    n = word("name", "give this device another name in the hub", "laptop", allow_abbrev=False)
+    n.add_argument("name", nargs="?", help="the new name")
     n.add_argument("--none", action="store_true", help="take the name away")
     n.set_defaults(run=name)
-    sub.add_parser("leave", help="take this device out of the hub").set_defaults(run=leave)
+    word("leave", "take this device out of the hub", "").set_defaults(run=leave)
     return p
 
 

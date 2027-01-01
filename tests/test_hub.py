@@ -53,6 +53,24 @@ def test_not_joined_yet(calls, capsys):
     assert not (calls / "calls").exists()
 
 
+@pytest.mark.parametrize("words", [
+    ["join", "--help"], ["list", "--help"], ["name", "--help"], ["leave", "--help"],
+    ["connect", "--help"], ["connect", "-h"], ["connect", "office", "--help"]])
+def test_help_of_every_word(calls, capsys, words):
+    """`hub connect --help` took "--help" for a computer and ended with an error about an ID."""
+    joined()
+    capsys.readouterr()
+    asked = (calls / "calls").read_text(encoding="utf-8")
+    try:
+        assert hub.main(words) == 0
+    except SystemExit as stop:  # argparse's own help
+        assert stop.code == 0
+    said, wrong = capsys.readouterr()
+    assert said.startswith(f"usage: {hub.OURS} {words[0]}") and not wrong
+    assert f"Example: {hub.OURS} {words[0]}" in said
+    assert (calls / "calls").read_text(encoding="utf-8") == asked  # the hub was not asked
+
+
 def test_connect(calls, capfd):
     joined()
     assert hub.main(["connect", "482", "913", "007", "/u:me"]) == 0
