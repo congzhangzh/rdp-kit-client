@@ -55,6 +55,7 @@ jobs:
       matrix:
         os: [windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
     env:
       UV_PYTHON_PREFERENCE: only-managed
       RDP_KIT_CLIENT_REAL_KEYRING: "1"
@@ -64,4 +65,4 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: astral-sh/setup-uv@v7
-      - run: uv run --group test python -X warn_default_encoding -W error::EncodingWarning -m pytest -v -rs
+      - run: uv run --group test python -X warn_default_encoding -W error::EncodingWarning -m pytest -v -rs -o faulthandler_timeout=300
