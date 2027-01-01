@@ -5,6 +5,18 @@ Before a tag, rename "Unreleased" to that version: a release without its section
 before anything is published. The window shows these notes under *About*.
 Releases before 2026-11-07 had `0.x` tags; their sections keep those versions, with the date.
 
+## 20270101.3
+
+- Your hub in the window (a preview): *New*, "Join a hub…", paste the line from the hub's computer, and your computers stand in the list. Click one and press "Connect"; "Save" keeps it with its user, codec and devices. No terminal is needed. Tried on Linux, not yet on Windows and on a Mac.
+- The first connection to a computer of your hub shows its key and asks, with "No" as the default. When the key is not the one you confirmed, there is no "Yes": nothing is sent.
+- Through a hub the app always asks about a certificate it doesn't know, whatever the connection's settings say, and names the options it leaves out for that.
+- When the hub goes away while you answer the question about the key, `hub connect` and the window say so after 15 seconds. Before, `hub connect` waited without an end.
+- In the client's question about a certificate, Enter now cancels; before, it trusted the computer once. On a Mac Enter does nothing there, and Escape cancels.
+- "Disconnect" while that question is open no longer crashes the client.
+- The computer you reach through a hub can also run Windows or macOS, with this version of the server.
+- Tests changed, none made weaker: `test_i18n` checks the hub's texts in the window too. New: `test_hub_ui`.
+- How to update to this version: "Update now", or `uvx rdp-kit-client@latest`; if you installed it, `uv tool install rdp-kit-client@latest`.
+
 ## 20270101.2
 
 - This version brings what 20270101.1 was to bring; that one never came out as a package, because seven tests failed on a Mac by a fault of the tests themselves.
