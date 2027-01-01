@@ -492,6 +492,8 @@ def test_a_hub_that_goes_away_during_the_question(ui, helper, fake_client, monke
 
 
 def test_the_lines_under_running_are_not_cut(ui):
+    # this is about the column's width: on a low screen (GitHub's Mac) the form leaves it no height at all
+    ui.tabs.master.master.pack_forget()
     for width in (110, 260):
         ui.hub_took_note.configure(text="office (482 913 007): connected through the hub")
         ui.transport_note.configure(text="office [1]: transport TCP (QUIC got no answer at 127.0.0.1:20749)")
