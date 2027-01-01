@@ -2445,30 +2445,26 @@ class App(hub_ui.HubPart, ttk.Frame):
         ttk.Label(left, text=tr("Running")).pack(anchor="w")
         self.running_list = tk.Listbox(left, width=26, selectmode="extended",
                                        exportselection=False)
-        self.running_list.pack(fill="both", expand=True)
         # which video decoder the newest session that said so runs: the GPU's or the software one
         self.decoder_note = ttk.Label(left, text="", wraplength=200, justify="left")
-        self.decoder_note.pack(anchor="w", fill="x")
         # the HiDPI mode of each monitor of the newest session that said so
         self.hidpi_live = ttk.Label(left, text="", wraplength=200, justify="left")
-        self.hidpi_live.pack(anchor="w", fill="x")
         # live stats without the server's rows: the client is too old for them. rdp-kit-client
         # cannot add a row to the client's own overlay, so it says so here, where Running is
         self.rows_note = ttk.Label(left, text="", wraplength=200, justify="left")
-        self.rows_note.pack(anchor="w", fill="x")
         # the camera ticked, but the client cannot share one: said here, not left silent
         self.camera_note = ttk.Label(left, text="", wraplength=200, justify="left")
-        self.camera_note.pack(anchor="w", fill="x")
         # what the newest session that said so got for the transport asked, or why it could
         # not keep it (never a silent fallback)
         self.transport_note = ttk.Label(left, text="", wraplength=200, justify="left")
-        self.transport_note.pack(anchor="w", fill="x")
         self.transport_session = None
         # through a hub: whether the newest session goes to the computer directly or by the hub
         self.hub_took_note = ttk.Label(left, text="", wraplength=200, justify="left")
-        self.hub_took_note.pack(anchor="w", fill="x")
         under_running = (self.decoder_note, self.hidpi_live, self.rows_note, self.camera_note,
                          self.transport_note, self.hub_took_note)
+        for note in reversed(under_running):  # before the list: in a low window the list gives way, not they
+            note.pack(side="bottom", anchor="w", fill="x")
+        self.running_list.pack(fill="both", expand=True)
 
         def narrower(event):  # the column is as wide as the user makes it: no line is cut there
             for note in under_running:

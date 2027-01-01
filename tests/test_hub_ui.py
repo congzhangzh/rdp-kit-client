@@ -504,6 +504,19 @@ def test_the_lines_under_running_are_not_cut(ui):
             assert 0 < note.winfo_reqwidth() <= note.winfo_width() and note.winfo_reqheight() <= note.winfo_height()
 
 
+def test_a_low_window_shows_the_lines_under_running(ui):
+    """The list above them gives way: at 768 pixels it once took all the height, and no line was seen."""
+    ui.root.geometry("1000x768")
+    ui.hub_took_note.configure(text="office (482 913 007): connected through the hub")
+    ui.transport_note.configure(text="office [1]: transport TCP (QUIC got no answer at 127.0.0.1:20749)")
+    ui.root.update()
+    if ui.root.winfo_height() < 760:
+        pytest.skip("this screen is lower than the window")
+    for note in (ui.transport_note, ui.hub_took_note):
+        assert note.winfo_ismapped() and note.winfo_reqheight() <= note.winfo_height()
+    assert ui.transport_note.winfo_y() < ui.hub_took_note.winfo_y()
+
+
 def test_copy_command_is_grey_through_a_hub(ui):
     copy = button(ui, "Copy command")
     assert copy.instate(["!disabled"])
