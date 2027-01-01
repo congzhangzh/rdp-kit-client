@@ -8,9 +8,9 @@ from pathlib import Path
 import pytest
 from helpers import widgets
 
-from rdp_kit_client import app, i18n
+from rdp_kit_client import app, hub_ui, i18n
 
-SOURCE = Path(app.__file__)
+SOURCES = [Path(app.__file__), Path(hub_ui.__file__)]
 
 
 def keys_in_source() -> set[str]:
@@ -24,8 +24,10 @@ def keys_in_source() -> set[str]:
             app.srvscreens.MAKE_HELP, *app.srvscreens.LABELS.values(),
             *app.BUTTON_LABELS.values(),  # the session's round button, or its top bar
             *filter(None, app.srvscreens.SAID.values()),  # Screens on the server
-            app.srvscreens.TICKS_UNUSED}  # Screens to show
-    for node in ast.walk(ast.parse(SOURCE.read_text(encoding="utf-8"))):
+            app.srvscreens.TICKS_UNUSED,  # Screens to show
+            hub_ui.NOT_A_LINE, hub_ui.LEFT_OUT, hub_ui.CHOOSE, hub_ui.NO_PROGRAM, hub_ui.FAILED,
+            *hub_ui.WHY.values(), *hub_ui.TOOK.values()}  # the hub
+    for node in (n for source in SOURCES for n in ast.walk(ast.parse(source.read_text(encoding="utf-8")))):
         if not isinstance(node, ast.Call):
             continue
         name = getattr(node.func, "id", None) or getattr(node.func, "attr", None)

@@ -86,7 +86,10 @@ def built(buildconfig: str | None, flag: str) -> bool | None:
 
 def through(v: dict) -> str | None:
     """"SSH" or "a proxy" when the connection goes through one (QUIC and RDP-UDP go to the
-    server directly, so neither goes through it), None when it is direct."""
+    server directly, so neither goes through it), None when it is direct, or goes through a hub:
+    that way is made by our helper, and neither the proxy nor a tunnel carries it."""
+    if v.get("hub_id"):
+        return None
     if SSH_COMMAND.search(v.get("pre", "")):
         return "SSH"
     if v.get("proxy", "").strip():

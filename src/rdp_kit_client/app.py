@@ -43,7 +43,8 @@ from datetime import datetime
 from pathlib import Path
 from tkinter import filedialog, font, messagebox, simpledialog, ttk
 
-from rdp_kit_client import __version__, about, codec_list, credentials, i18n, transport, update, updates
+from rdp_kit_client import (__version__, about, codec_list, credentials, hub, hub_ui, i18n, transport,
+                            update, updates)
 from rdp_kit_client import folders as shared_folders
 from rdp_kit_client import cameras as camdev
 from rdp_kit_client import usb as usbdev
@@ -192,6 +193,7 @@ FIELDS = {  # name -> default; everything a saved connection stores
     "remember_password": True, "usb": "", "folders": "", "cameras": "",
     "server_screens": "", "server_windows": False, "screens_on_server": srvscreens.AUTO,
     "session_button": BUTTON_KEPT,
+    "hub_id": "",  # the computer's nine digits: through the hub, never by host and port
 }
 PLACEHOLDERS = "%h host   %p port   %u user   %L a free local port   %% a %"
 WAIT_KINDS = (WAIT_PORT, WAIT_OUTPUT, WAIT_TIME)
@@ -1111,7 +1113,8 @@ def build_args(v: dict, password: str, values: dict | None = None,
                usb: bool = True, usbip: list[str] | None = None,
                camera_pick: bool = True, screens: str | None = None,
                transport_known: bool = True, view: str | None = None,
-               keep_file: str | None = None, hevc444: bool = False) -> list[str]:
+               keep_file: str | None = None, hevc444: bool = False,
+               hub_name: str = "") -> list[str]:
     """Client arguments for the connection settings v, without the program name.
 
     values fills the placeholders in the proxy and the extra arguments. server_stats:
@@ -1131,22 +1134,36 @@ def build_args(v: dict, password: str, values: dict | None = None,
     monitors start with all of the screens: a pick there belongs to one monitor.
     keep_file: for a saved connection, where the window answers "Keep for this computer".
     hevc444: with Default order, the client offers HEVC 4:4:4 too (App._hevc444).
+    hub_name: through a hub, what the hub calls the computer, for the session's title.
     """
     v = {**FIELDS, **v}
-    args = [f"/v:{v['host'].strip()}"]
-    if v["port"].strip():
-        args.append(f"/port:{v['port'].strip()}")
+    extra = split_extra(expand(v["extra"], values))
+    if v["hub_id"]:
+        # the address, the server's name and the certificate's rule are hub.py's, and the extra
+        # arguments can't bring others: what they would say is left out (hub_left says it)
+        number = hub.number_of(v["hub_id"])
+        if not number:
+            raise ValueError("no computer of the hub is chosen")
+        args = hub.route_args(number, hub_name, hub.local_port(number))
+        extra = hub.split_options(extra)[0]
+    else:
+        args = [f"/v:{v['host'].strip()}"]
+        if v["port"].strip():
+            args.append(f"/port:{v['port'].strip()}")
     if v["user"].strip():
         args.append(f"/u:{v['user'].strip()}")
     if v["domain"].strip():
         args.append(f"/d:{v['domain'].strip()}")
     if password:
         args.append(f"/p:{password}")
-    if v["gateway"].strip():
-        args.append(f"/gateway:g:{v['gateway'].strip()}")
-    if v["proxy"].strip():
-        args.append(f"/proxy:{expand(v['proxy'].strip(), values)}")
-    args.append(f"/cert:{v['cert']}")
+    if v["hub_id"]:
+        args.append("/proxy:ignore")  # nor one from the environment: our helper is on this computer
+    else:
+        if v["gateway"].strip():
+            args.append(f"/gateway:g:{v['gateway'].strip()}")
+        if v["proxy"].strip():
+            args.append(f"/proxy:{expand(v['proxy'].strip(), values)}")
+        args.append(f"/cert:{v['cert']}")
     args += transport.args(v["transport"], transport_known)
     if v["fullscreen"]:
         args.append("/f")
@@ -1212,7 +1229,20 @@ def build_args(v: dict, password: str, values: dict | None = None,
         shared_folders.with_legacy(shared_folders.parse(v["folders"]), v["drive"]))[0]
     if v["log_level"] != "(default)":
         args.append(f"/log-level:{v['log_level']}")
-    return args + memory_log_filters(v["log_level"], split_extra(expand(v["extra"], values)))
+    return args + memory_log_filters(v["log_level"], extra)
+
+
+def hub_left(v: dict, values: dict | None = None) -> list[str]:
+    """What the user set and a way through the hub leaves out: only the names, one can hold a password."""
+    if not v["hub_id"]:
+        return []
+    fields = [f"/{key}" for key in ("gateway", "proxy") if v[key].strip()]
+    return list(dict.fromkeys(fields + hub.split_options(split_extra(expand(v["extra"], values)))[1]))
+
+
+def where(v: dict) -> str:
+    """Where a connection goes, for a line in the log."""
+    return hub.spaced(v["hub_id"]) if v.get("hub_id") else v["host"].strip()
 
 
 def join_command(argv: list[str]) -> str:
@@ -1812,9 +1842,10 @@ def usbipd_listing_now() -> str | None:
 class Session:
     """One connection, run from start to end by its own thread.
 
-    The steps: the before command, the client, stopping the before command,
-    the after command. Every line of output goes to the queue, and (self, None)
-    when the session is over.
+    The steps: the before command, the way through the hub when it goes that way, the client,
+    stopping the helper of that way and the before command, the after command. Every line of
+    output goes to the queue, and (self, None) when the session is over; the question about a
+    computer's key (hub.Question) and how the way goes (hub_ui.Took) go there too.
     """
 
     count = 0
@@ -1850,6 +1881,9 @@ class Session:
         # back on this computer after the session
         self.usbip_lent = list(usbip_lent or [])
         self.env = env  # the client's environment: None for ours (sudo's askpass on a Mac)
+        self.way = hub.Way(hub.number_of(v["hub_id"]), lambda line: self.say(f"hub: {line}"),
+                           lambda question: out.put((self, question)),
+                           lambda how: out.put((self, hub_ui.Took(how)))) if v.get("hub_id") else None
         threading.Thread(target=self._run, daemon=True).start()
 
     def say(self, text: str):
@@ -1862,6 +1896,8 @@ class Session:
             self.client.terminate()
         elif self.helper and not self.v["pre_async"]:
             threading.Thread(target=self.helper.stop, daemon=True).start()
+        if self.way and not self.client:
+            self.way.stop()  # with a client it stays until that has said goodbye through it
 
     def stop_helper(self):
         if self.helper and self.v["pre_cleanup"]:
@@ -1885,9 +1921,14 @@ class Session:
 
     def _run(self):
         try:
-            if self._before() and not self.stopping:
+            if self._before() and not self.stopping and (not self.way or self.way.open()):
                 self._connect()
+                if self.way and not self.stopping and self.code not in (
+                        0, None, *BAD_PASSWORD, *REFUSED_LOGIN, NO_SAFE_ENCRYPTION):
+                    self.way.ask_why()  # did the computer go off, or was this app taken off?
         finally:
+            if self.way:
+                self.way.close()
             if self.keep_file:  # nobody reads it any more, however the client ended
                 shutil.rmtree(Path(self.keep_file).parent, ignore_errors=True)
             self.stop_helper()
@@ -2056,7 +2097,7 @@ FIRST_LOOK = 1500
 LOOK_EVERY = 24 * 60 * 60 * 1000
 
 
-class App(ttk.Frame):
+class App(hub_ui.HubPart, ttk.Frame):
     def __init__(self, root: tk.Tk):
         super().__init__(root, padding=8)
         self.root = root
@@ -2108,6 +2149,7 @@ class App(ttk.Frame):
         self.memory = srvmem.Memory(config_dir() / "servers.json")
         self.marks: list[tuple[ttk.Widget, set[str]]] = []  # what lights up, for which fields
         self.tab_titles: dict[ttk.Frame, str] = {}
+        self._hub_init()
 
         self._build()
         self.original = self._values()  # what counts as changed, and what Reset goes back to
@@ -2117,7 +2159,10 @@ class App(ttk.Frame):
         for var in (*self.vars.values(), self.password, self.name):
             var.trace_add("write", lambda *_: self._refresh_changes())
         self.filter.trace_add("write", lambda *_: self._refresh_saved())
+        self.filter.trace_add("write", lambda *_: self._hub_show())
         self._refresh_saved()
+        self._hub_look(now=True)
+        root.bind("<FocusIn>", lambda e: self._hub_look() if e.widget is root else None, add="+")
         self._refresh_preview()
         self._log(f"clients found: {', '.join(self.clients) or 'none'}")
         for note in self.load_notes:
@@ -2335,11 +2380,13 @@ class App(ttk.Frame):
         self.saved_list.pack(fill="both", expand=True)
         self.saved_list.bind("<<ListboxSelect>>", lambda _: self._on_select())
         self.saved_list.bind("<Double-Button-1>", lambda _: self._connect())
-        row = ttk.Frame(side)
+        self.saved_buttons = row = ttk.Frame(side)
         row.pack(fill="x", pady=(4, 0))
+        self._hub_side(side)
         self.new_menu = tk.Menu(row, tearoff=0)
         self.new_menu.add_command(label=tr("Empty connection"), command=self._new)
         self.new_menu.add_command(label=tr("Copy of this connection"), command=self._copy)
+        self._hub_menu(self.new_menu, GLYPHS["dots"])
         ttk.Menubutton(row, text=tr("New"), width=-5, menu=self.new_menu).pack(side="left")
         ttk.Button(row, text=tr("Save"), width=-6, command=self._save).pack(side="left", padx=2)
         ttk.Button(row, text=tr("Delete"), width=-6, command=self._delete).pack(side="left")
@@ -2378,6 +2425,7 @@ class App(ttk.Frame):
         self.preview = tk.Text(self, height=3, wrap="word", relief="flat",
                                background=self.root.cget("background"))
         self.preview.pack(fill="x")
+        self.hub_left_note = ttk.Label(self, foreground=CHANGED, wraplength=720, justify="left")
 
         buttons = ttk.Frame(self)
         buttons.pack(fill="x", pady=6)
@@ -2415,6 +2463,9 @@ class App(ttk.Frame):
         self.transport_note = ttk.Label(left, text="", wraplength=200, justify="left")
         self.transport_note.pack(anchor="w", fill="x")
         self.transport_session = None
+        # through a hub: whether the newest session goes to the computer directly or by the hub
+        self.hub_took_note = ttk.Label(left, text="", wraplength=200, justify="left")
+        self.hub_took_note.pack(anchor="w", fill="x")
         panes.add(left, weight=0)
         right = ttk.Frame(panes)
         log_bar = ttk.Frame(right)
@@ -2671,29 +2722,34 @@ class App(ttk.Frame):
                    command=self._browse_client).pack(side="left")
         self._row(f, 1, tr("Client"), client, "client")
         host = ttk.Entry(f, textvariable=self.vars["host"])
-        self._row(f, 2, tr("Host"), host, "host")
+        self._row(f, 4, tr("Host"), host, "host")
         host.focus_set()
-        self._row(f, 3, tr("Port"), ttk.Entry(f, textvariable=self.vars["port"], width=8), "port")
+        port = ttk.Entry(f, textvariable=self.vars["port"], width=8)
+        self._row(f, 5, tr("Port"), port, "port")
+        self._hub_rows(f, 2, [self.marks[-2][0], host, self.marks[-1][0], port])
         self.user_entry = ttk.Entry(f, textvariable=self.vars["user"])
-        self._row(f, 4, tr("User"), self.user_entry, "user")
-        self._row(f, 5, tr("Domain"), ttk.Entry(f, textvariable=self.vars["domain"]), "domain")
+        self._row(f, 6, tr("User"), self.user_entry, "user")
+        self._row(f, 7, tr("Domain"), ttk.Entry(f, textvariable=self.vars["domain"]), "domain")
         password = ttk.Frame(f)
         ttk.Entry(password, textvariable=self.password, show=GLYPHS["dot"]).pack(
             side="left", fill="x", expand=True)
         self.forget = ttk.Button(password, text=tr("Forget"), width=-7, command=self._forget_password)
         self.forget.pack(side="left")
-        self._row(f, 6, tr("Password"), password, "password")
+        self._row(f, 8, tr("Password"), password, "password")
         self.remember = ttk.Checkbutton(f, text=tr("Remember it in the system keyring"),
                                         variable=self.vars["remember_password"])
-        self.remember.grid(row=7, column=1, sticky="w")
+        self.remember.grid(row=9, column=1, sticky="w")
         self.marks.append((self.remember, {"remember_password"}))
         self.no_keyring = ttk.Label(  # shown once the keyring turns out to be unusable
             f, text=tr("No system keyring: passwords stay in memory (the log says why)"),
             foreground="gray")
-        self._row(f, 9, tr("Gateway"), ttk.Entry(f, textvariable=self.vars["gateway"]), "gateway")
-        self._row(f, 10, tr("Certificate"), ttk.Combobox(f, textvariable=self.vars["cert"],
-                                                         values=CERT_CHOICES, state="readonly"),
-                  "cert")
+        self.gateway_entry = ttk.Entry(f, textvariable=self.vars["gateway"])
+        self._row(f, 11, tr("Gateway"), self.gateway_entry, "gateway")
+        self.cert_box = ttk.Combobox(f, textvariable=self.vars["cert"], values=CERT_CHOICES,
+                                     state="readonly")
+        self._row(f, 12, tr("Certificate"), self.cert_box, "cert")
+        self.hub_cert = ttk.Label(f, text=tr("ask (always so through a hub)"), foreground="gray")
+        self.hub_cert.grid(row=12, column=1, sticky="w", pady=2)
         return f
 
     def _display_tab(self, parent):
@@ -2767,7 +2823,7 @@ class App(ttk.Frame):
                   foreground="gray", wraplength=460, justify="left").grid(
             row=21, column=1, sticky="w")
         # the memory follows the connection in the form: its name, or its server
-        for var in (self.name, self.vars["host"], self.vars["port"]):
+        for var in (self.name, self.vars["host"], self.vars["port"], self.vars["hub_id"]):
             var.trace_add("write", lambda *_: self._memory_show())
         return f
 
@@ -2808,7 +2864,7 @@ class App(ttk.Frame):
 
     def _memory_name(self) -> str:
         """The name the form's connection is remembered under: as Connect names it."""
-        return self.name.get().strip() or self.vars["host"].get().strip()
+        return self._form_name()
 
     def _memory_show(self):
         """The codec rows' marks and the screens, for the connection in the form."""
@@ -4010,6 +4066,8 @@ class App(ttk.Frame):
     def _command_text(self) -> str:
         v = self._form()
         client = self._resolve_client(v["client"]) or tr("<no client found>")
+        if v["hub_id"] and not hub.number_of(v["hub_id"]):
+            return tr(hub_ui.CHOOSE)
         try:
             # as Connect: the camera and /usb only when the build lists them (unknown is not
             # tried: a client without the channel, given its argument, does not connect)
@@ -4022,16 +4080,21 @@ class App(ttk.Frame):
                               screens=self._screens_arg(self._memory_name(), v, client),
                               transport_known=self._knows(client, transport.ARG),
                               view=self._view_arg(self._memory_name(), v, client),
-                              hevc444=self._hevc444(self._memory_name(), v, client))
+                              hevc444=self._hevc444(self._memory_name(), v, client),
+                              hub_name=self._hub_name(v["hub_id"]))
         except ValueError as e:  # unbalanced quotes in the extra arguments
             return tr("error in extra arguments: {error}", error=e)
         return join_command([client, *args])
+
+    def _hub_left(self, v: dict) -> list[str]:
+        return hub_left(v)
 
     def _refresh_preview(self):
         self.preview.configure(state="normal")
         self.preview.delete("1.0", "end")
         self.preview.insert("1.0", self._command_text())
         self.preview.configure(state="disabled")
+        self._hub_left_show()
 
     def _copy_command(self):
         self.root.clipboard_clear()
@@ -4050,7 +4113,7 @@ class App(ttk.Frame):
                                       lambda started: started and one(i + 1))
             one(0)
             return
-        name = self.name.get().strip() or self.vars["host"].get().strip()
+        name = self._form_name()
         typed, v = self.password.get(), self._form()
 
         def started(ok: bool):
@@ -4108,6 +4171,8 @@ class App(ttk.Frame):
         so then True means the client is on its way, not that it started.
         """
         v = {**FIELDS, **v}
+        if not self._hub_can(v):
+            return False
         # before any client is looked for: it is the user's own setting, whatever client is
         # installed (FreeRDP has no "no codec" list)
         if v["gfx"] == codec_list.NONE_SETTING:
@@ -4146,7 +4211,7 @@ class App(ttk.Frame):
                                          "(/args-from:stdin), which needs FreeRDP 3.",
                                          name=name, client=client))
             return False
-        if not v["host"].strip():
+        if not v["hub_id"] and not v["host"].strip():
             messagebox.showerror(NAME, tr("Enter a host to connect to."))
             return False
         if v["stats"] and not self._knows(client, STATS_ARG):
@@ -4275,6 +4340,10 @@ class App(ttk.Frame):
     def _start(self, name: str, v: dict, client: str, password: str | None) -> bool:
         values = {"h": v["host"].strip(), "p": v["port"].strip() or "3389",
                   "u": v["user"].strip(), "L": str(free_port()), "%": "%"}
+        hub_name = ""
+        if v["hub_id"]:  # where the client goes then, for the commands and the extra arguments
+            values |= {"h": "127.0.0.1", "p": str(hub.local_port(hub.number_of(v["hub_id"])))}
+            hub_name = self._hub_name(v["hub_id"])
         if not self._knows(client, BUTTON_ARG):  # an older client connects without it
             v = {**v, "session_button": BUTTON_KEPT}
         try:
@@ -4291,7 +4360,8 @@ class App(ttk.Frame):
             hevc444 = self._hevc444(name, v, client)
             args = build_args(v, password or "", values, server_stats, camera, usb, usbip,
                               camera_pick=pick, screens=screens, transport_known=known,
-                              view=view, keep_file=keep_file, hevc444=hevc444)
+                              view=view, keep_file=keep_file, hevc444=hevc444,
+                              hub_name=hub_name)
         except ValueError as e:
             messagebox.showerror(NAME, tr("{name}: extra arguments: {error}", name=name, error=e))
             return False
@@ -4301,8 +4371,10 @@ class App(ttk.Frame):
 
         shown = build_args(v, HIDDEN if password else "", values, server_stats, camera, usb,
                            usbip, camera_pick=pick, screens=screens, transport_known=known,
-                           view=view, keep_file=keep_file, hevc444=hevc444)
+                           view=view, keep_file=keep_file, hevc444=hevc444, hub_name=hub_name)
         notes = [f"started: {join_command([client, *shown])}"]
+        if left := hub_left(v, values):
+            notes.append("left out, because the way goes through the hub: " + ", ".join(left))
         named = shared_folders.drive_args(
             shared_folders.with_legacy(shared_folders.parse(v["folders"]), v["drive"]))[1]
         if named:
@@ -4443,7 +4515,11 @@ class App(ttk.Frame):
         try:
             while True:
                 session, line = self.output.get_nowait()
-                if line is not None:
+                if isinstance(line, hub.Question):
+                    self._hub_question(session, line)
+                elif isinstance(line, hub_ui.Took):
+                    self._hub_took(session, line.how)
+                elif line is not None:
                     self._log(line, session)
                     if (decoder := decoder_of(line)) and session in self.sessions:
                         self._show_decoder(session, *decoder)
@@ -4484,6 +4560,7 @@ class App(ttk.Frame):
                         self.transport_note.configure(text="")
                     if self.screens_did_session is session:
                         self._screens_note(None)
+                    self._hub_over(session)
                     if session.code in BAD_PASSWORD and not session.stopping:
                         self.after_idle(self._rejected, session)
                     elif session.code in REFUSED_LOGIN and not session.stopping:
@@ -4645,7 +4722,8 @@ class App(ttk.Frame):
     def _refresh_saved(self):
         needle = self.filter.get().strip().lower()
         self.visible = [n for n in sorted(self.saved, key=str.lower)
-                        if needle in n.lower() or needle in self.saved[n].get("host", "").lower()]
+                        if needle in n.lower() or needle in self.saved[n].get("host", "").lower()
+                        or needle.replace(" ", "") in self.saved[n].get("hub_id", "")]
         self.saved_list.delete(0, "end")
         for name in self.visible:
             self.saved_list.insert("end", name)
@@ -4757,7 +4835,7 @@ class App(ttk.Frame):
         """A new connection from the form as it stands. Nothing is lost, so nothing is asked:
         changes go along, the connection they came from stays as saved, and the changes
         still show, against that connection."""
-        base = self.name.get().strip() or self.vars["host"].get().strip()
+        base = self._form_name()
         if not base:
             return
         name, n = f"{base} copy", 1
@@ -4773,7 +4851,9 @@ class App(ttk.Frame):
         self._fill(self.original["name"], self.original, self.original["password"])
 
     def _save(self) -> bool:
-        name = self.name.get().strip() or self.vars["host"].get().strip()
+        if not self._hub_ready(self._form()):
+            return False
+        name = self._form_name()
         if not name:
             messagebox.showerror(NAME, tr("Enter a name or a host first."))
             return False
@@ -4820,7 +4900,7 @@ class App(ttk.Frame):
             self._log(f"passwords are not saved: {problem}")
             for widget in (self.forget, self.remember):
                 widget.state(["disabled"])
-            self.no_keyring.grid(row=8, column=1, sticky="w")
+            self.no_keyring.grid(row=10, column=1, sticky="w")
 
     def _store_password(self, v: dict, password: str):
         """Save the password of v in the background; a warning says when that fails."""
@@ -4832,7 +4912,7 @@ class App(ttk.Frame):
             if error:
                 messagebox.showwarning(NAME, tr("The password was not saved.\n\n{error}", error=error))
             else:
-                self._log(f"saved the password of {k[1]} on {v['host'].strip()} "
+                self._log(f"saved the password of {k[1]} on {where(v)} "
                           "in the system keyring")
 
         self.keyring.run(functools.partial(credentials.save, dict(v), password), done)
@@ -4866,9 +4946,9 @@ class App(ttk.Frame):
             return
         self.original["password"] = ""
         self.password.set("")
-        self.passwords.pop(self.name.get().strip() or v["host"].strip(), None)
+        self.passwords.pop(self._form_name(), None)
         self._forget(v, lambda: self._log(f"forgot the saved password of {credentials.key(v)[1]} "
-                                          f"on {v['host'].strip()}"))
+                                          f"on {where(v)}"))
 
     def _set_remember(self, name: str, remember: bool):
         """Keep the remember box of a connection as the password dialog left it."""

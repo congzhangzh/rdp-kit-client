@@ -51,12 +51,14 @@ class CredentialError(Exception):
 def key(v: dict, app: str = APP) -> tuple[str, str] | None:
     """(service, username) for the connection settings v; None without a host or a user."""
     host, user = v.get("host", "").strip().lower(), v.get("user", "").strip()
-    if not host or not user:
+    computer = v.get("hub_id", "").strip()  # through a hub: the computer's ID, whatever the address says
+    if not (computer or host) or not user:
         return None
     domain = v.get("domain", "").strip()
     account = f"{domain}\\{user}" if domain else user
     port = v.get("port", "").strip() or DEFAULT_PORT
-    return f"{app}/{account.lower()}@{host}:{port}", account
+    place = f"hub/{computer}" if computer else f"{host}:{port}"
+    return f"{app}/{account.lower()}@{place}", account
 
 
 def _name(backend) -> str:

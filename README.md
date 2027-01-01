@@ -97,6 +97,15 @@ What is asked, and of whom: one request over https to GitHub (`api.github.com`) 
 
 ## Connect by an ID, through a hub of your own (a preview)
 
+In the window: *New → Join a hub…*, and paste the line that `hub invite app` printed on the hub's computer. Your
+computers then stand under *Your hub*, with their ID and whether they are on. Double-click one, give the user and the
+password, and *Save* keeps it with all its settings, like any other connection. At the first connection a window shows
+the computer's key and asks before anything of yours is sent. The certificate is always asked about on this way:
+*Certificate*, the gateway, the proxy and extra arguments that would change where the connection goes or what is
+trusted don't count there, and the window says which ones it leaves out.
+
+Or in a terminal, with the same hub:
+
 ```
 uvx rdp-kit-client hub join <hub> <code>       # once; <hub> is the hub's address, the code comes from there (hub invite app)
 uvx rdp-kit-client hub list                    # your computers, and which are on
@@ -106,9 +115,9 @@ uvx rdp-kit-client hub connect <ID or name>    # the app's own options may follo
 The app can run on Linux, a Mac or Windows. The hub and the computer you reach need Linux for now. On Windows, type the commands as they stand here, with `uvx`, in Windows Terminal or PowerShell, even if you installed the app: only then does the terminal wait for your answer about the key.
 
 How to run the hub and make the codes: [rdp-kit-server](https://github.com/congzhangzh/rdp-kit-server).
-The first connection to a computer shows its key in the terminal and asks before anything of yours is
+The first connection to a computer shows its key and asks before anything of yours is
 sent: say yes only if it is the key that `join` printed on that computer. Then the two talk straight to each other
-where their networks allow it, else through the hub; the terminal says which way it is. The app's window then asks once
+where their networks allow it, else through the hub; the window (under *Running*) or the terminal says which way it is. The app's window then asks once
 about the server's certificate; its thumbprint is not that key. Look at it too: over QUIC a dishonest hub
 could still lead the session elsewhere after the key check, and then this question is your protection. Join
 only a hub of somebody you trust. This device's key and what it knows about the computers are in the `hub` folder beside the saved

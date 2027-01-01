@@ -130,7 +130,10 @@ def parse_screens(text: str) -> list[Screen]:
 
 
 def server_of(v: dict) -> str:
-    """The server a connection's memory belongs to: host:port, the port 3389 when empty."""
+    """The server a connection's memory belongs to: host:port, the port 3389 when empty; through a
+    hub the computer's ID."""
+    if computer := v.get("hub_id", "").strip():
+        return f"hub/{computer}"
     return f"{v.get('host', '').strip().lower()}:{v.get('port', '').strip() or '3389'}"
 
 

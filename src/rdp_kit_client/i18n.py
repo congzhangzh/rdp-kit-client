@@ -679,6 +679,87 @@ TEXTS = {
             '上次这台服务器关掉了它',
         "this server couldn't, last time":
             '上次这台服务器不行',
+        # a session hub (hub_ui.py)
+        "Join a hub{dots}":
+            "加入 hub{dots}",
+        "Your hub":
+            "你的 hub",
+        "(on)":
+            "(在线)",
+        "(off)":
+            "(离线)",
+        "No computer has joined this hub yet.":
+            "还没有电脑加入这个 hub。",
+        "Look again":
+            "重新查看",
+        "Reach it":
+            "连接方式",
+        "by its address":
+            "通过地址",
+        "through your hub":
+            "通过你的 hub",
+        "Computer":
+            "电脑",
+        "ask (always so through a hub)":
+            "询问（通过 hub 时总是这样）",
+        "Paste the line that \"hub invite app\" printed on the hub's computer.":
+            '粘贴 hub 电脑上 "hub invite app" 显示的那一行。',
+        "Join":
+            "加入",
+        "The hub's address":
+            "hub 的地址",
+        "This app will then see all the computers of this hub. Join only a hub of somebody you trust.":
+            "之后，这个应用可以看到这个 hub 的所有电脑。只加入你信任的人的 hub。",
+        "This is not a hub's line. It looks like this: uvx rdp-kit-client hub join <hub> <code>":
+            "这不是 hub 给出的那一行。它的样子是：uvx rdp-kit-client hub join <hub> <code>",
+        "First connection to {name}. Is this its key?":
+            "第一次连接 {name}。这是它的密钥吗？",
+        'Compare it with the key that "hub join" showed on that computer. If they differ, somebody stands between you and it.':
+            '请和那台电脑上 "hub join" 显示的密钥比较。如果不一样，说明有人在你和它之间。',
+        "Yes, connect":
+            "是，连接",
+        "No":
+            "否",
+        "{name} is another computer than last time: {before} before, {now} now. If you didn't set it up again, ask whoever runs the hub.":
+            "{name} 不是上次的那台电脑：以前是 {before}，现在是 {now}。如果你没有重新设置过它，请询问管理这个 hub 的人。",
+        "Not connected. Nothing was sent to it.":
+            "没有连接。没有向它发送任何内容。",
+        "The key of {name} is not the one you confirmed. Nothing was sent.":
+            "{name} 的密钥和你确认过的不一样。没有发送任何内容。",
+        "{name}: connected directly":
+            "{name}：直接连接",
+        "{name}: connected through the hub":
+            "{name}：通过 hub 连接",
+        "{name} is off.":
+            "{name} 不在线。",
+        "{name} is on, but its desktop server doesn't answer.":
+            "{name} 在线，但它的桌面服务器没有回应。",
+        "The hub doesn't answer. It may be off, or your network doesn't let you through.":
+            "hub 没有回应。它可能没有运行，或者你的网络不让你通过。",
+        "This app was taken off the hub.":
+            "这个应用已被移出 hub。",
+        "This code has been used already. Ask for a new one.":
+            "这个邀请码已经用过了。请索取新的。",
+        "This code is too old: it was good for 10 minutes. Ask for a new one.":
+            "这个邀请码已过期：它只在 10 分钟内有效。请索取新的。",
+        'This code is for a computer to be reached. Ask for one made with "hub invite app".':
+            '这个邀请码是给被连接的电脑用的。请索取用 "hub invite app" 生成的邀请码。',
+        "Left out, because the way goes through the hub: {options}":
+            "因为通过 hub 连接，以下选项没有使用：{options}",
+        "This hub doesn't know {name}.":
+            "这个 hub 不认识 {name}。",
+        "The hub doesn't know this code. Ask for a new one.":
+            "hub 不认识这个邀请码。请索取新的。",
+        "Four desktops are open through this hub, and that is the most. Close one first.":
+            "已有四个桌面通过这个 hub 打开，这是上限。请先关闭一个。",
+        "A connection to {name} seems to be open already. Close it first.":
+            "到 {name} 的连接似乎已经打开。请先关闭它。",
+        "Choose a computer of your hub.":
+            "请选择你的 hub 里的一台电脑。",
+        "This app came without the program for hubs (freerdp-session-hub).":
+            "这个应用没有附带用于 hub 的程序 (freerdp-session-hub)。",
+        "It didn't work. The log says why.":
+            "没有成功。日志里有原因。",
     },
     "ja": {
         "freerdp-tk is now rdp-kit-client. This command still works; next time, run rdp-kit-client.":
@@ -1186,6 +1267,87 @@ TEXTS = {
             '前回このサーバーではオフ',
         "this server couldn't, last time":
             '前回このサーバーは非対応',
+        # a session hub (hub_ui.py)
+        "Join a hub{dots}":
+            "ハブに参加{dots}",
+        "Your hub":
+            "あなたのハブ",
+        "(on)":
+            "(オン)",
+        "(off)":
+            "(オフ)",
+        "No computer has joined this hub yet.":
+            "このハブに参加しているコンピューターはまだありません。",
+        "Look again":
+            "もう一度調べる",
+        "Reach it":
+            "接続方法",
+        "by its address":
+            "アドレスで",
+        "through your hub":
+            "ハブ経由で",
+        "Computer":
+            "コンピューター",
+        "ask (always so through a hub)":
+            "確認する（ハブ経由では常に）",
+        "Paste the line that \"hub invite app\" printed on the hub's computer.":
+            'ハブのコンピューターで "hub invite app" が表示した行を貼り付けてください。',
+        "Join":
+            "参加する",
+        "The hub's address":
+            "ハブのアドレス",
+        "This app will then see all the computers of this hub. Join only a hub of somebody you trust.":
+            "参加すると、このアプリにハブのすべてのコンピューターが表示されます。信頼できる人のハブにだけ参加してください。",
+        "This is not a hub's line. It looks like this: uvx rdp-kit-client hub join <hub> <code>":
+            "ハブが表示した行ではありません。次のような行です：uvx rdp-kit-client hub join <hub> <code>",
+        "First connection to {name}. Is this its key?":
+            "{name} への初めての接続です。これはそのコンピューターの鍵ですか？",
+        'Compare it with the key that "hub join" showed on that computer. If they differ, somebody stands between you and it.':
+            'そのコンピューターで "hub join" が表示した鍵と比べてください。違っていれば、誰かが間に入っています。',
+        "Yes, connect":
+            "はい、接続する",
+        "No":
+            "いいえ",
+        "{name} is another computer than last time: {before} before, {now} now. If you didn't set it up again, ask whoever runs the hub.":
+            "{name} は前回とは別のコンピューターです。前回は {before}、今回は {now} です。設定し直した覚えがなければ、ハブの管理者に確認してください。",
+        "Not connected. Nothing was sent to it.":
+            "接続しませんでした。何も送信していません。",
+        "The key of {name} is not the one you confirmed. Nothing was sent.":
+            "{name} の鍵が、確認済みの鍵と違います。何も送信していません。",
+        "{name}: connected directly":
+            "{name}：直接接続",
+        "{name}: connected through the hub":
+            "{name}：ハブ経由で接続",
+        "{name} is off.":
+            "{name} はオフです。",
+        "{name} is on, but its desktop server doesn't answer.":
+            "{name} はオンですが、デスクトップサーバーが応答しません。",
+        "The hub doesn't answer. It may be off, or your network doesn't let you through.":
+            "ハブが応答しません。停止しているか、ネットワークが通信を許可していないかもしれません。",
+        "This app was taken off the hub.":
+            "このアプリはハブから削除されました。",
+        "This code has been used already. Ask for a new one.":
+            "このコードは使用済みです。新しいコードをもらってください。",
+        "This code is too old: it was good for 10 minutes. Ask for a new one.":
+            "このコードは期限切れです（有効期間は 10 分）。新しいコードをもらってください。",
+        'This code is for a computer to be reached. Ask for one made with "hub invite app".':
+            'このコードは接続先のコンピューター用です。"hub invite app" で作ったコードをもらってください。',
+        "Left out, because the way goes through the hub: {options}":
+            "ハブ経由のため、次のオプションは使いません：{options}",
+        "This hub doesn't know {name}.":
+            "このハブは {name} を知りません。",
+        "The hub doesn't know this code. Ask for a new one.":
+            "ハブはこのコードを知りません。新しいコードをもらってください。",
+        "Four desktops are open through this hub, and that is the most. Close one first.":
+            "このハブ経由で開いているデスクトップは 4 つで、これが上限です。先に 1 つ閉じてください。",
+        "A connection to {name} seems to be open already. Close it first.":
+            "{name} への接続はすでに開いているようです。先に閉じてください。",
+        "Choose a computer of your hub.":
+            "ハブのコンピューターを選んでください。",
+        "This app came without the program for hubs (freerdp-session-hub).":
+            "このアプリにはハブ用のプログラム (freerdp-session-hub) が付いていません。",
+        "It didn't work. The log says why.":
+            "うまくいきませんでした。理由はログにあります。",
     },
     "fr": {
         "freerdp-tk is now rdp-kit-client. This command still works; next time, run rdp-kit-client.":
@@ -1694,5 +1856,86 @@ TEXTS = {
             "ce serveur l'avait désactivé, la dernière fois",
         "this server couldn't, last time":
             'ce serveur ne savait pas, la dernière fois',
+        # a session hub (hub_ui.py)
+        "Join a hub{dots}":
+            "Rejoindre un hub{dots}",
+        "Your hub":
+            "Votre hub",
+        "(on)":
+            "(en ligne)",
+        "(off)":
+            "(hors ligne)",
+        "No computer has joined this hub yet.":
+            "Aucun ordinateur n'a encore rejoint ce hub.",
+        "Look again":
+            "Actualiser la liste",
+        "Reach it":
+            "Accès",
+        "by its address":
+            "par son adresse",
+        "through your hub":
+            "via votre hub",
+        "Computer":
+            "Ordinateur",
+        "ask (always so through a hub)":
+            "demander (toujours via un hub)",
+        "Paste the line that \"hub invite app\" printed on the hub's computer.":
+            "Collez la ligne affichée par « hub invite app » sur l'ordinateur du hub.",
+        "Join":
+            "Rejoindre",
+        "The hub's address":
+            "Adresse du hub",
+        "This app will then see all the computers of this hub. Join only a hub of somebody you trust.":
+            "Cette application verra alors tous les ordinateurs de ce hub. Ne rejoignez que le hub d'une personne de confiance.",
+        "This is not a hub's line. It looks like this: uvx rdp-kit-client hub join <hub> <code>":
+            "Ce n'est pas la ligne d'un hub. Elle ressemble à ceci : uvx rdp-kit-client hub join <hub> <code>",
+        "First connection to {name}. Is this its key?":
+            "Première connexion à {name}. Est-ce bien sa clé ?",
+        'Compare it with the key that "hub join" showed on that computer. If they differ, somebody stands between you and it.':
+            "Comparez-la avec la clé affichée par « hub join » sur cet ordinateur. Si elles diffèrent, quelqu'un se trouve entre vous et lui.",
+        "Yes, connect":
+            "Oui, se connecter",
+        "No":
+            "Non",
+        "{name} is another computer than last time: {before} before, {now} now. If you didn't set it up again, ask whoever runs the hub.":
+            "{name} n'est pas le même ordinateur que la dernière fois : avant {before}, maintenant {now}. Si vous ne l'avez pas réinstallé, demandez à la personne qui gère le hub.",
+        "Not connected. Nothing was sent to it.":
+            "Pas de connexion. Rien ne lui a été envoyé.",
+        "The key of {name} is not the one you confirmed. Nothing was sent.":
+            "La clé de {name} n'est pas celle que vous avez confirmée. Rien n'a été envoyé.",
+        "{name}: connected directly":
+            "{name} : connexion directe",
+        "{name}: connected through the hub":
+            "{name} : connexion via le hub",
+        "{name} is off.":
+            "{name} est hors ligne.",
+        "{name} is on, but its desktop server doesn't answer.":
+            "{name} est en ligne, mais son serveur de bureau ne répond pas.",
+        "The hub doesn't answer. It may be off, or your network doesn't let you through.":
+            "Le hub ne répond pas. Il est peut-être arrêté, ou votre réseau bloque le passage.",
+        "This app was taken off the hub.":
+            "Cette application a été retirée du hub.",
+        "This code has been used already. Ask for a new one.":
+            "Ce code a déjà servi. Demandez-en un nouveau.",
+        "This code is too old: it was good for 10 minutes. Ask for a new one.":
+            "Ce code a expiré : il était valable 10 minutes. Demandez-en un nouveau.",
+        'This code is for a computer to be reached. Ask for one made with "hub invite app".':
+            "Ce code est destiné à un ordinateur à joindre. Demandez-en un créé avec « hub invite app ».",
+        "Left out, because the way goes through the hub: {options}":
+            "Ignoré, car la connexion passe par le hub : {options}",
+        "This hub doesn't know {name}.":
+            "Ce hub ne connaît pas {name}.",
+        "The hub doesn't know this code. Ask for a new one.":
+            "Le hub ne connaît pas ce code. Demandez-en un nouveau.",
+        "Four desktops are open through this hub, and that is the most. Close one first.":
+            "Quatre bureaux sont ouverts via ce hub, et c'est le maximum. Fermez-en un d'abord.",
+        "A connection to {name} seems to be open already. Close it first.":
+            "Une connexion à {name} semble déjà ouverte. Fermez-la d'abord.",
+        "Choose a computer of your hub.":
+            "Choisissez un ordinateur de votre hub.",
+        "This app came without the program for hubs (freerdp-session-hub).":
+            "Cette application est livrée sans le programme pour les hubs (freerdp-session-hub).",
+        "It didn't work. The log says why.":
+            "Cela n'a pas fonctionné. Le journal dit pourquoi.",
     },
 }
