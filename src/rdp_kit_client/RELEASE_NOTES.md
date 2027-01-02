@@ -5,6 +5,11 @@ Before a tag, rename "Unreleased" to that version: a release without its section
 before anything is published. The window shows these notes under *About*.
 Releases before 2026-11-07 had `0.x` tags; their sections keep those versions, with the date.
 
+## 20270102.2
+
+- After a size change, the app tells the server again when its window is hidden, so the server sends no picture that nobody sees. Released together with the repaired server; nothing else is new in this window.
+- Tests: none changed.
+
 ## 20270102.1
 
 - The same window as 20270101.7, released together with the repaired server. If you have that one, you don't need to update.
