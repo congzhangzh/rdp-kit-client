@@ -5,6 +5,13 @@ Before a tag, rename "Unreleased" to that version: a release without its section
 before anything is published. The window shows these notes under *About*.
 Releases before 2026-11-07 had `0.x` tags; their sections keep those versions, with the date.
 
+## 20270102.3
+
+- The same window as 20270102.2, released together with the repaired manual. If you have that one, you don't need to update.
+- The manual's cover shows the release it comes with: https://congzhangzh.github.io/freerdp-web/manual.html
+- Tests: none changed.
+- Linux and Windows only: GitHub had no Mac free when this version was built. On a Mac you keep getting the version before.
+
 ## 20270102.2
 
 - After a size change, the app tells the server again when its window is hidden, so the server sends no picture that nobody sees. Released together with the repaired server; nothing else is new in this window.
